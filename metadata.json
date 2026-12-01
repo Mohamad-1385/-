@@ -1,0 +1,6 @@
+{
+  "name": "سوپر ماریو",
+  "description": "بازی کلاسیک سوپر ماریو (قارچ‌خور) با گرافیک ارتقایافته، انتخاب شخصیت، کنترل لمسی مدرن، دابل جامپ، دش و سلاح رگباری AK-47.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
