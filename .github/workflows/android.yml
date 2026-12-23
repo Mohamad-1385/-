@@ -7,6 +7,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    concurrency:
+      group: build-signed-app-${{ github.ref }}
+      cancel-in-progress: false
     env:
       PASS: ${{ secrets.KEYSTORE_PASSWORD }}
     steps:
@@ -14,7 +17,12 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - name: Accept Android SDK licenses and install SDK 36.1
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-36.1" "build-tools;36.0.0"
       - name: Check
         run: |
           test "${{ github.event.repository.private }}" = "true" || { echo "Repo must be private"; exit 1; }
@@ -57,7 +65,7 @@ jobs:
         run: |
           export KEYSTORE_PATH="$GITHUB_WORKSPACE/release.jks"
           export STORE_PASSWORD="$PASS" KEY_PASSWORD="$PASS"
-          gradle assembleRelease bundleRelease \
+          gradle assembleRelease bundleRelease --no-daemon --stacktrace \
             -Pandroid.injected.signing.store.file="$KEYSTORE_PATH" \
             -Pandroid.injected.signing.store.password="$PASS" \
             -Pandroid.injected.signing.key.alias=upload \
