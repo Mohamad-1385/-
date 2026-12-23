@@ -1,0 +1,70 @@
+name: Build signed app
+on:
+  workflow_dispatch:
+  push:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Check
+        run: |
+          test "${{ github.event.repository.private }}" = "true" || { echo "Repo must be private"; exit 1; }
+          test ${#PASS} -ge 6 || { echo "Set KEYSTORE_PASSWORD"; exit 1; }
+      - name: Create keystore (first run only)
+        run: |
+          if [ ! -f release.jks ]; then
+            keytool -genkeypair -keystore release.jks -storetype PKCS12 -alias upload \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$PASS" -keypass "$PASS" -dname "CN=App"
+            git config user.name github-actions
+            git config user.email github-actions@github.com
+            git add -f release.jks
+            git commit -m "Add release keystore"
+            git push
+          fi
+      - name: Find project
+        id: src
+        run: |
+          if [ -f app.zip ]; then
+            echo "Using app.zip"
+            ROOT="$RUNNER_TEMP/src"
+            unzip -q app.zip -d "$ROOT"
+          else
+            echo "No app.zip, searching the repository"
+            ROOT="$GITHUB_WORKSPACE"
+          fi
+          F=$(find "$ROOT" -name 'settings.gradle*' -not -path '*/node_modules/*' -printf '%d %p\n' | sort -n | head -n1 | cut -d' ' -f2-)
+          test -n "$F" || { echo "No Android project found"; exit 1; }
+          D=$(dirname "$F")
+          V=$(sed -n 's/.*gradle-\([0-9.]*\)-.*zip/\1/p' "$D/gradle/wrapper/gradle-wrapper.properties" 2>/dev/null || true)
+          echo "dir=$D" >> "$GITHUB_OUTPUT"
+          echo "gradle=${V:-current}" >> "$GITHUB_OUTPUT"
+          if [ ! -f "$D/.env" ] && [ -f "$D/.env.example" ]; then cp "$D/.env.example" "$D/.env"; fi
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ steps.src.outputs.gradle }}
+      - name: Build and sign
+        working-directory: ${{ steps.src.outputs.dir }}
+        run: |
+          export KEYSTORE_PATH="$GITHUB_WORKSPACE/release.jks"
+          export STORE_PASSWORD="$PASS" KEY_PASSWORD="$PASS"
+          gradle assembleRelease bundleRelease \
+            -Pandroid.injected.signing.store.file="$KEYSTORE_PATH" \
+            -Pandroid.injected.signing.store.password="$PASS" \
+            -Pandroid.injected.signing.key.alias=upload \
+            -Pandroid.injected.signing.key.password="$PASS"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-app
+          path: |
+            ${{ steps.src.outputs.dir }}/app/build/outputs/**/*.apk
+            ${{ steps.src.outputs.dir }}/app/build/outputs/**/*.aab
