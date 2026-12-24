@@ -170,6 +170,35 @@ enum class WeaponType(
     RAILGUN("ریل‌گان الکترومغناطیس", "پرتو ابرصوت فوق‌سنگین ضد تانک و هسته مرکزی", "RAIL", 14, 0xFF22D3EEL, WeaponRarity.MYTHIC, false, "پاکسازی دنیای ۸", 980)
 }
 
+enum class WeaponLoadoutCategory(
+    val persianLabel: String,
+    val persianSubtitle: String,
+    val accentArgb: Long,
+    val iconWeapon: WeaponType
+) {
+    ALL("همه", "کل سلاح‌ها", 0xFFFFBF2EL, WeaponType.AK47),
+    LAB("آزمایشگاه", "ساخته‌های شما", 0xFF2DD4BFL, WeaponType.RAILGUN),
+    RIFLE("کلاش و رایفل", "AK-47 • M4 • M16", 0xFF38BDF8L, WeaponType.AK47),
+    SMG("مسلسل دستی", "MP4 • MP5 • UZI", 0xFF10E57AL, WeaponType.MP5),
+    HEAVY("شاتگان و سنگین", "شاتگان • مینی‌گان • RPG", 0xFFFF7A2FL, WeaponType.SHOTGUN),
+    SNIPER("اسنایپر و دوربرد", "کالیبر • لیزر • ریل‌گان", 0xFFFFC933L, WeaponType.CALIBER),
+    MELEE("نبرد نزدیک", "شمشیر • چکش • کاتانا", 0xFFF472B6L, WeaponType.DUAL_KATANA),
+    TACTICAL("تاکتیکی و عنصری", "آتش • یخ • تسلا • عصا", 0xFFA78BFAL, WeaponType.TESLA_COIL)
+}
+
+val WeaponType.loadoutCategory: WeaponLoadoutCategory
+    get() = when (this) {
+        WeaponType.AK47, WeaponType.M4, WeaponType.M16 -> WeaponLoadoutCategory.RIFLE
+        WeaponType.MP4, WeaponType.MP5, WeaponType.UZI -> WeaponLoadoutCategory.SMG
+        WeaponType.HEAVY_PISTOL, WeaponType.SHOTGUN, WeaponType.PLASMA_SHOTGUN,
+        WeaponType.MINIGUN, WeaponType.GRENADE_LAUNCHER, WeaponType.RPG,
+        WeaponType.CLUSTER_MORTAR -> WeaponLoadoutCategory.HEAVY
+        WeaponType.CALIBER, WeaponType.BOW, WeaponType.LASER, WeaponType.RAILGUN -> WeaponLoadoutCategory.SNIPER
+        WeaponType.SWORD_BLADE, WeaponType.WAR_HAMMER, WeaponType.DUAL_KATANA -> WeaponLoadoutCategory.MELEE
+        WeaponType.FLAMETHROWER, WeaponType.FROST_CANNON,
+        WeaponType.TESLA_COIL, WeaponType.ELEMENT_STAFF -> WeaponLoadoutCategory.TACTICAL
+    }
+
 enum class ElementType(
     val persianName: String,
     val persianDesc: String,
@@ -456,9 +485,31 @@ enum class ControlStyle {
     DPAD
 }
 
+enum class UiExperienceMode(
+    val persianName: String,
+    val persianSubtitle: String
+) {
+    CLASSIC_DECK("کلاسیک دوبخشی", "نمایش کنسولی فعلی با صفحه بالا و کنترلر پایین"),
+    MODERN_FULLSCREEN("مدرن تمام‌صفحه", "تمام‌صفحه، حرفه‌ای و بهینه برای گوشی با دکمه‌های شیشه‌ای")
+}
+
+enum class FpsTarget(
+    val shortLabel: String,
+    val persianSubtitle: String,
+    val targetFps: Int
+) {
+    CLASSIC_30("30", "کلاسیک کم‌مصرف", 30),
+    STANDARD_60("60", "کلاسیک اصلی", 60),
+    HIGH_90("90", "روان", 90),
+    ULTRA_120("120", "بسیار روان", 120),
+    DEVICE_MAX("MAX", "حداکثر گوشی", 0)
+}
+
 data class GameSettings(
     val controlStyle: ControlStyle = ControlStyle.CLASSIC_ARCADE,
-    val doubleJumpEnabled: Boolean = false,
+    val uiExperienceMode: UiExperienceMode = UiExperienceMode.CLASSIC_DECK,
+    val fpsTarget: FpsTarget = FpsTarget.STANDARD_60,
+    val doubleJumpEnabled: Boolean = true,
     val coinMagnetEnabled: Boolean = false,
     val screenShakeEnabled: Boolean = true,
     val damageNumbersEnabled: Boolean = true,
@@ -766,7 +817,8 @@ data class EnemyEntity(
     var aiState: TacticalAIState = TacticalAIState.PATROL,
     var summonCooldown: Float = 4.5f,
     var cloakAlpha: Float = 1f,
-    var mimicAwakened: Boolean = false
+    var mimicAwakened: Boolean = false,
+    var spawnShieldTimer: Float = 0f
 )
 
 enum class ItemType {
@@ -1096,12 +1148,48 @@ data class MovingPlatform(
     var dy: Float = 0f
 )
 
+enum class RotatingHazardKind(
+    val persianName: String,
+    val primaryColorArgb: Long,
+    val secondaryColorArgb: Long
+) {
+    FIRE_BAR("آتش چرخان", 0xFFFB923CL, 0xFFEF4444L),
+    POISON_WHIP("شلاق خاردار سمی", 0xFF84CC16L, 0xFF22C55EL),
+    ICE_SHARD_WHEEL("چرخ یخی تیغه‌دار", 0xFF38BDF8L, 0xFFE0F2FEL),
+    ELECTRIC_ROTOR("روتور شوک الکتریکی", 0xFFFACC15L, 0xFF22D3EEL),
+    SAND_WHIRLWIND("تیغ‌باد صحرایی", 0xFFF59E0BL, 0xFFFDE68AL),
+    SHADOW_SCYTHE("داس چرخان سایه", 0xFFA855F7L, 0xFFF43F5EL),
+    GEAR_BLADE("چرخ‌دنده تیغه‌دار", 0xFFD97706L, 0xFF94A3B8L),
+    ABYSS_JELLY_RING("حلقه شقایق برقی", 0xFF2DD4BFL, 0xFF38BDF8L);
+
+    companion object {
+        fun forTheme(theme: LevelTheme): RotatingHazardKind = when (theme) {
+            LevelTheme.CASTLE, LevelTheme.FIRE_LAND, LevelTheme.MAGMA_FACTORY, LevelTheme.OBSIDIAN_CITADEL -> FIRE_BAR
+            LevelTheme.FOREST, LevelTheme.TOXIC_JUNGLE, LevelTheme.MUSHROOM_GALAXY, LevelTheme.CANDY_VOID -> POISON_WHIP
+            LevelTheme.ICE, LevelTheme.CRYSTAL_ABYSS, LevelTheme.MIRROR_LABYRINTH -> ICE_SHARD_WHEEL
+            LevelTheme.SKY_ISLANDS, LevelTheme.STORM_LAND, LevelTheme.NEON_CYBERGRID, LevelTheme.GRAVITY_RIFT -> ELECTRIC_ROTOR
+            LevelTheme.DESERT, LevelTheme.ANCIENT_WORLD, LevelTheme.GOLDEN_MIRAGE -> SAND_WHIRLWIND
+            LevelTheme.DARK_CAVES, LevelTheme.SHADOW_WORLD, LevelTheme.DARK_CASTLE,
+            LevelTheme.BONE_GRAVEYARD, LevelTheme.HAUNTED_OCEAN, LevelTheme.OMEGA_THRONE -> SHADOW_SCYTHE
+            LevelTheme.UNDERWATER -> ABYSS_JELLY_RING
+            LevelTheme.OVERWORLD, LevelTheme.UNDERGROUND, LevelTheme.ATHLETIC,
+            LevelTheme.ABANDONED_CITY, LevelTheme.SECRET_REALM,
+            LevelTheme.CLOCKWORK_GEARS, LevelTheme.ORIGAMI_SKY, LevelTheme.CHRONO_CHAOS -> GEAR_BLADE
+        }
+    }
+}
+
 data class FireBar(
     val centerX: Float,
     val centerY: Float,
     val count: Int = 6,
     val angularSpeed: Float = 2.1f,
-    var angle: Float = 0f
+    var angle: Float = 0f,
+    val kind: RotatingHazardKind = RotatingHazardKind.FIRE_BAR,
+    val arms: Int = 1,
+    val radiusStep: Float = 8f,
+    var reverseTimer: Float = 0f,
+    var dirSign: Float = 1f
 )
 
 data class BrickParticle(

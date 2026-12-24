@@ -17,7 +17,6 @@ import com.example.game.levels.LevelBuilderHelpers.megaBeetle
 import com.example.game.levels.LevelBuilderHelpers.mushroomBoss
 import com.example.game.levels.LevelBuilderHelpers.nextId
 import com.example.game.levels.LevelBuilderHelpers.piranha
-import com.example.game.levels.LevelBuilderHelpers.placeCheckpoint
 import com.example.game.levels.LevelBuilderHelpers.placeFlagpole
 import com.example.game.levels.LevelBuilderHelpers.placePipe
 import com.example.game.levels.LevelBuilderHelpers.placeStairDown
@@ -78,10 +77,8 @@ internal object ClassicLevels {
         grid[109][5] = TileCell(TileType.QUESTION, BlockContent.POWER_UP)
         grid[112][9] = TileCell(TileType.QUESTION, BlockContent.COIN)
 
-        // Mid-stage Checkpoint + Yoshi Egg + Weapon Crate
-        placeCheckpoint(grid, 117)
-        grid[118][9] = TileCell(TileType.QUESTION, BlockContent.SHIELD)
-        grid[120][9] = TileCell(TileType.QUESTION, BlockContent.YOSHI_EGG)
+        grid[118][9] = TileCell(TileType.BRICK)
+        grid[120][9] = TileCell(TileType.BRICK)
         for (x in 121..123) grid[x][5] = TileCell(TileType.BRICK)
         grid[128][5] = TileCell(TileType.BRICK)
         grid[129][5] = TileCell(TileType.QUESTION, BlockContent.COIN)
@@ -105,7 +102,7 @@ internal object ClassicLevels {
 
         grid[188][9] = TileCell(TileType.QUESTION, BlockContent.POWER_UP)
         grid[195][8] = TileCell(TileType.BRICK)
-        grid[196][8] = TileCell(TileType.QUESTION, BlockContent.HEALTH_HEART)
+        grid[196][8] = TileCell(TileType.QUESTION, BlockContent.COIN)
         grid[197][8] = TileCell(TileType.BRICK)
         grid[186][12] = TileCell(TileType.HARD_BLOCK)
         grid[218][11] = TileCell(TileType.HARD_BLOCK)
@@ -117,26 +114,12 @@ internal object ClassicLevels {
         val bossId = nextId()
         val enemies = mutableListOf(
             goomba(22f), goomba(40f), piranha(46.5f, 9f),
-            goomba(51f), bombOmb(54f),
+            goomba(51f), goomba(54f),
             goomba(80f, yTile = 4), goomba(82f, yTile = 4),
-            goomba(97f), hammerBro(103f), koopa(107f, EnemyType.GREEN_KOOPA),
+            goomba(97f), goomba(99f), koopa(107f, EnemyType.GREEN_KOOPA),
             goombaKnight(miniBossId, xTile = 115f, minXTile = 104f, maxXTile = 126f, hp = 5),
-            goomba(125f), bombOmb(143f), goomba(174f), koopa(177f, EnemyType.RED_KOOPA),
+            goomba(125f), goomba(143f), goomba(174f), koopa(177f, EnemyType.RED_KOOPA),
             mushroomBoss(bossId, xTile = 207f, minXTile = 187.5f, maxXTile = 216f, hp = 10, title = "باس ۱: قارچ غول‌پیکر سنگ‌انداز")
-        )
-
-        val bouncePads = mutableListOf(
-            BouncePad(x = 68f * TILE_SIZE, y = 13f * TILE_SIZE - 12f),
-            BouncePad(x = 160f * TILE_SIZE, y = 13f * TILE_SIZE - 12f)
-        )
-        val fallingPlatforms = mutableListOf(
-            FallingPlatform(x = 86f * TILE_SIZE, y = 9.5f * TILE_SIZE, width = 32f),
-            FallingPlatform(x = 152.5f * TILE_SIZE, y = 9.5f * TILE_SIZE, width = 32f)
-        )
-        val tntCrates = mutableListOf(
-            TntCrate(nextId(), x = 52f * TILE_SIZE, y = 12f * TILE_SIZE),
-            TntCrate(nextId(), x = 113f * TILE_SIZE, y = 12f * TILE_SIZE),
-            TntCrate(nextId(), x = 199f * TILE_SIZE, y = 12f * TILE_SIZE)
         )
 
         val mainArea = LevelArea(
@@ -148,9 +131,6 @@ internal object ClassicLevels {
             items = mutableListOf(),
             platforms = mutableListOf(),
             fireBars = mutableListOf(),
-            bouncePads = bouncePads,
-            fallingPlatforms = fallingPlatforms,
-            tntCrates = tntCrates,
             scenery = buildOverworldScenery(w, castleTileX = 230),
             spawnX = 40f,
             spawnY = 192f,
@@ -212,7 +192,7 @@ internal object ClassicLevels {
         grid[10][9] = TileCell(TileType.QUESTION, BlockContent.POWER_UP)
         grid[11][9] = TileCell(TileType.QUESTION, BlockContent.COIN)
         grid[12][9] = TileCell(TileType.QUESTION, BlockContent.COIN)
-        grid[13][9] = TileCell(TileType.QUESTION, BlockContent.SHIELD)
+        grid[13][9] = TileCell(TileType.QUESTION, BlockContent.COIN)
         grid[14][9] = TileCell(TileType.QUESTION, BlockContent.COIN)
 
         for (i in 0..4) {
@@ -236,9 +216,8 @@ internal object ClassicLevels {
 
         for (x in 67..74) grid[x][9] = TileCell(TileType.BRICK)
         for (x in 72..78) grid[x][5] = TileCell(TileType.BRICK)
-        grid[76][5] = TileCell(TileType.QUESTION, BlockContent.WEAPON_CRATE)
+        grid[76][5] = TileCell(TileType.BRICK)
 
-        placeCheckpoint(grid, 98)
         placePipe(grid, 102, 3)
         placePipe(grid, 108, 4)
         placePipe(grid, 114, 2)
@@ -253,7 +232,7 @@ internal object ClassicLevels {
         grid[176][11] = TileCell(TileType.HARD_BLOCK)
         grid[176][12] = TileCell(TileType.HARD_BLOCK)
         grid[180][8] = TileCell(TileType.QUESTION, BlockContent.POWER_UP)
-        grid[189][8] = TileCell(TileType.QUESTION, BlockContent.SHIELD)
+        grid[189][8] = TileCell(TileType.BRICK)
         grid[204][11] = TileCell(TileType.HARD_BLOCK)
         grid[204][12] = TileCell(TileType.HARD_BLOCK)
 
@@ -264,10 +243,10 @@ internal object ClassicLevels {
         val enemies = mutableListOf(
             goomba(15f), goomba(16.5f),
             koopa(35f, EnemyType.GREEN_KOOPA), koopa(48f, EnemyType.RED_KOOPA),
-            buzzy(62f), buzzy(65f), bombOmb(70f), goomba(73f, yTile = 8),
+            buzzy(62f), buzzy(65f), goomba(70f), goomba(73f, yTile = 8),
             megaBeetle(miniBossId, xTile = 92f, minXTile = 84f, maxXTile = 100f, hp = 6),
             piranha(102.5f, 10f), piranha(108.5f, 9f), piranha(114.5f, 11f),
-            hammerBro(125f, yTile = 8), buzzy(129f, yTile = 8), koopa(163f, EnemyType.GREEN_KOOPA),
+            koopa(125f, EnemyType.GREEN_KOOPA, yTile = 8), buzzy(129f, yTile = 8), koopa(163f, EnemyType.GREEN_KOOPA),
             turtleBoss(bossId, xTile = 194f, minXTile = 177.5f, maxXTile = 202f, hp = 10, title = "باس ۲: لاکپشت غول‌پیکر یورش‌بر")
         )
 
@@ -275,15 +254,6 @@ internal object ClassicLevels {
             MovingPlatform(139f * TILE_SIZE, 11f * TILE_SIZE, 48f, startX = 139f * TILE_SIZE, startY = 12f * TILE_SIZE, endX = 139f * TILE_SIZE, endY = 5f * TILE_SIZE, speed = 38f),
             MovingPlatform(148f * TILE_SIZE, 7f * TILE_SIZE, 48f, startX = 148f * TILE_SIZE, startY = 5f * TILE_SIZE, endX = 148f * TILE_SIZE, endY = 12f * TILE_SIZE, speed = 42f),
             MovingPlatform(154f * TILE_SIZE, 9f * TILE_SIZE, 48f, startX = 154f * TILE_SIZE, startY = 11f * TILE_SIZE, endX = 154f * TILE_SIZE, endY = 6f * TILE_SIZE, speed = 45f)
-        )
-        val conveyorZones = mutableListOf(
-            ConveyorZone(53f * TILE_SIZE, 13f * TILE_SIZE, 6f * TILE_SIZE, 38f),
-            ConveyorZone(123f * TILE_SIZE, 13f * TILE_SIZE, 6f * TILE_SIZE, -36f)
-        )
-        val bouncePads = mutableListOf(BouncePad(78f * TILE_SIZE, 13f * TILE_SIZE - 12f))
-        val tntCrates = mutableListOf(
-            TntCrate(nextId(), 64f * TILE_SIZE, 12f * TILE_SIZE),
-            TntCrate(nextId(), 186f * TILE_SIZE, 12f * TILE_SIZE)
         )
         val scenery = buildOverworldScenery(w, castleTileX = 218).filter { it.tileX >= 166 }
 
@@ -294,7 +264,6 @@ internal object ClassicLevels {
             mainArea = LevelArea(
                 widthTiles = w, theme = LevelTheme.UNDERGROUND, grid = grid, enemies = enemies,
                 items = mutableListOf(), platforms = platforms, fireBars = mutableListOf(),
-                bouncePads = bouncePads, conveyorZones = conveyorZones, tntCrates = tntCrates,
                 scenery = scenery, spawnX = 36f, spawnY = 192f,
                 flagpoleX = 214f * TILE_SIZE, castleDoorX = 220f * TILE_SIZE,
                 bossId = bossId, bossArenaStopX = 204f * TILE_SIZE
@@ -311,16 +280,15 @@ internal object ClassicLevels {
 
         placeTreePlatform(grid, 18, 8, 10)
         placeTreePlatform(grid, 29, 6, 8)
-        grid[31][4] = TileCell(TileType.QUESTION, BlockContent.FLYING_LEAF)
+        grid[31][4] = TileCell(TileType.QUESTION, BlockContent.COIN)
         placeTreePlatform(grid, 38, 7, 10)
         placeTreePlatform(grid, 48, 5, 8)
-        grid[50][4] = TileCell(TileType.QUESTION, BlockContent.SHIELD)
+        grid[50][4] = TileCell(TileType.QUESTION, BlockContent.POWER_UP)
 
         placeTreePlatform(grid, 58, 9, 9)
         placeTreePlatform(grid, 72, 6, 10)
         grid[74][6] = TileCell(TileType.QUESTION, BlockContent.POWER_UP)
         placeTreePlatform(grid, 90, 7, 10)
-        placeCheckpoint(grid, 92, groundTopRow = 10)
         placeTreePlatform(grid, 102, 8, 8)
         grid[105][4] = TileCell(TileType.QUESTION, BlockContent.STAR)
 
@@ -330,7 +298,7 @@ internal object ClassicLevels {
         grid[138][11] = TileCell(TileType.HARD_BLOCK)
         grid[138][12] = TileCell(TileType.HARD_BLOCK)
         grid[143][8] = TileCell(TileType.QUESTION, BlockContent.POWER_UP)
-        grid[154][8] = TileCell(TileType.QUESTION, BlockContent.SHIELD)
+        grid[154][8] = TileCell(TileType.QUESTION, BlockContent.COIN)
         grid[170][11] = TileCell(TileType.HARD_BLOCK)
         grid[170][12] = TileCell(TileType.HARD_BLOCK)
 
@@ -343,10 +311,10 @@ internal object ClassicLevels {
             goomba(31f, yTile = 7),
             koopa(41f, EnemyType.RED_KOOPA, yTile = 10),
             koopa(62f, EnemyType.PARATROOPA, yTile = 7),
-            hammerBro(75f, yTile = 9),
+            koopa(75f, EnemyType.RED_KOOPA, yTile = 9),
             skyCaptain(miniBossId, xTile = 94f, minXTile = 88f, maxXTile = 108f, hp = 6),
             koopa(105f, EnemyType.PARATROOPA, yTile = 6),
-            bombOmb(117f, yTile = 9),
+            goomba(117f, yTile = 9),
             koopa(136f, EnemyType.GREEN_KOOPA),
             flyingTurtleBoss(bossId, xTile = 158f, minXTile = 140f, maxXTile = 168f, hp = 10, title = "باس ۳: لاکپشت پرنده نیزه‌انداز")
         )
@@ -355,23 +323,14 @@ internal object ClassicLevels {
             MovingPlatform(80f * TILE_SIZE, 10f * TILE_SIZE, 48f, startX = 79f * TILE_SIZE, startY = 10f * TILE_SIZE, endX = 87f * TILE_SIZE, endY = 10f * TILE_SIZE, speed = 42f),
             MovingPlatform(123f * TILE_SIZE, 10f * TILE_SIZE, 48f, startX = 122f * TILE_SIZE, startY = 11f * TILE_SIZE, endX = 130f * TILE_SIZE, endY = 7f * TILE_SIZE, speed = 45f)
         )
-        val bouncePads = mutableListOf(
-            BouncePad(24f * TILE_SIZE, 10f * TILE_SIZE - 12f),
-            BouncePad(95f * TILE_SIZE, 10f * TILE_SIZE - 12f)
-        )
-        val fallingPlatforms = mutableListOf(
-            FallingPlatform(54f * TILE_SIZE, 9.5f * TILE_SIZE, 32f),
-            FallingPlatform(111f * TILE_SIZE, 9.5f * TILE_SIZE, 32f)
-        )
-
         return LevelDefinition(
             world = 1, stage = 3, flatStageIndex = 3,
             name = "WORLD 1-3", persianTitle = "مرحله ۱-۳: آسمان درختی",
             timeLimit = 360,
             mainArea = LevelArea(
-                widthTiles = w, theme = LevelTheme.ATHLETIC, weather = WeatherType.RAIN,
+                widthTiles = w, theme = LevelTheme.ATHLETIC, weather = WeatherType.CLEAR,
                 grid = grid, enemies = enemies, items = mutableListOf(), platforms = platforms,
-                fireBars = mutableListOf(), bouncePads = bouncePads, fallingPlatforms = fallingPlatforms,
+                fireBars = mutableListOf(),
                 scenery = buildOverworldScenery(w, castleTileX = 183),
                 spawnX = 36f, spawnY = 192f,
                 flagpoleX = 179f * TILE_SIZE, castleDoorX = 185f * TILE_SIZE,
@@ -417,14 +376,13 @@ internal object ClassicLevels {
         grid[92][7] = TileCell(TileType.USED_BLOCK)
         grid[104][9] = TileCell(TileType.USED_BLOCK)
 
-        grid[49][8] = TileCell(TileType.QUESTION, BlockContent.SHIELD)
-        placeCheckpoint(grid, 84, groundTopRow = 11)
+        grid[49][8] = TileCell(TileType.QUESTION, BlockContent.POWER_UP)
         for (x in 55..61) grid[x][6] = TileCell(TileType.CASTLE_BRICK)
         grid[58][6] = TileCell(TileType.QUESTION, BlockContent.POWER_UP)
         for (x in 85..96) grid[x][10] = TileCell(TileType.CASTLE_BRICK)
         grid[88][6] = TileCell(TileType.QUESTION, BlockContent.POWER_UP)
         for (x in 98..110) grid[x][6] = TileCell(TileType.CASTLE_BRICK)
-        grid[114][7] = TileCell(TileType.QUESTION, BlockContent.AMMO_CRATE)
+        grid[114][7] = TileCell(TileType.CASTLE_BRICK)
 
         lavaPit(118, 142)
         for (x in 118..137) grid[x][9] = TileCell(TileType.BRIDGE)
@@ -436,8 +394,8 @@ internal object ClassicLevels {
         val miniBossId = nextId()
         val dragonId = nextId()
         val enemies = mutableListOf(
-            podoboo(20.5f), bombOmb(33f, yTile = 11), podoboo(42f),
-            hammerBro(57f, yTile = 5),
+            podoboo(20.5f), buzzy(33f, yTile = 11), podoboo(42f),
+            koopa(57f, EnemyType.RED_KOOPA, yTile = 5),
             magikoopa(miniBossId, xTile = 70f, minXTile = 58f, maxXTile = 75f, hp = 7),
             podoboo(79f), buzzy(90f, yTile = 9),
             dragonBoss(dragonId, xTile = 130f, minXTile = 120f, maxXTile = 135f, hp = 12, title = "باس قلعه: اژدهای آتشین خشمگین")
@@ -450,25 +408,14 @@ internal object ClassicLevels {
             FireBar(92.5f * TILE_SIZE, 7.5f * TILE_SIZE, count = 5, angularSpeed = -2.4f, angle = 0.5f),
             FireBar(104.5f * TILE_SIZE, 9.5f * TILE_SIZE, count = 6, angularSpeed = 2.1f, angle = 2.0f)
         )
-        val fallingPlatforms = mutableListOf(
-            FallingPlatform(19.5f * TILE_SIZE, 11.2f * TILE_SIZE, 32f),
-            FallingPlatform(78f * TILE_SIZE, 11f * TILE_SIZE, 32f)
-        )
-        val conveyorZones = mutableListOf(ConveyorZone(84f * TILE_SIZE, 11f * TILE_SIZE, 10f * TILE_SIZE, 42f))
-        val tntCrates = mutableListOf(
-            TntCrate(nextId(), 61f * TILE_SIZE, 11f * TILE_SIZE),
-            TntCrate(nextId(), 115f * TILE_SIZE, 10f * TILE_SIZE)
-        )
-
         return LevelDefinition(
             world = 1, stage = 4, flatStageIndex = 4,
             name = "WORLD 1-4", persianTitle = "مرحله ۱-۴: قلعه اژدهای آتشین",
             timeLimit = 320,
             mainArea = LevelArea(
-                widthTiles = w, theme = LevelTheme.CASTLE, weather = WeatherType.ASH_EMBERS,
+                widthTiles = w, theme = LevelTheme.CASTLE, weather = WeatherType.CLEAR,
                 grid = grid, enemies = enemies, items = mutableListOf(),
                 platforms = mutableListOf(), fireBars = fireBars,
-                fallingPlatforms = fallingPlatforms, conveyorZones = conveyorZones, tntCrates = tntCrates,
                 scenery = emptyList(), spawnX = 32f, spawnY = 176f,
                 bridgeStartTileX = 118, bridgeEndTileX = 137, bridgeTileY = 9,
                 bowserId = dragonId, bossId = dragonId, bossArenaStopX = 138f * TILE_SIZE

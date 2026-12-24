@@ -66,18 +66,18 @@ fun GameLobbyShell(
 ) {
     val activeTab = (route as? LobbyRoute.Tab)?.tab
     val headerTitle = when (route) {
-        LobbyRoute.Settings -> "تنظیمات بازی"
-        LobbyRoute.CharacterStudio -> "استودیو ظاهر قهرمان"
+        LobbyRoute.Settings -> "تنظیمات"
+        LobbyRoute.CharacterStudio -> "استودیو ظاهر"
+        LobbyRoute.Codex -> "دانشنامه"
         is LobbyRoute.Tab -> when (route.tab) {
             LobbyTab.HOME -> null
-            LobbyTab.HEROES -> "تالار ۲۴ قهرمان و ۱۲ همراه"
-            LobbyTab.WORLDS -> "نقشه دنیاها و حالت‌ها"
-            LobbyTab.ARSENAL -> "زرادخانه ۲۴ سلاح و مهارت‌ها"
-            LobbyTab.LAB -> "آزمایشگاه ترکیب و ابداع"
-            LobbyTab.CODEX -> "دانشنامه کامل بازی"
+            LobbyTab.ARSENAL -> "زرادخانه و مهارت‌ها"
+            LobbyTab.HEROES -> "قهرمانان و همراهان"
+            LobbyTab.LAB -> "آزمایشگاه ترکیب"
+            LobbyTab.WORLDS -> "نقشه مراحل"
         }
     }
-    val showBack = route is LobbyRoute.Settings || route is LobbyRoute.CharacterStudio
+    val showBack = route is LobbyRoute.Settings || route is LobbyRoute.CharacterStudio || route is LobbyRoute.Codex
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Box(
@@ -85,7 +85,11 @@ fun GameLobbyShell(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        listOf(LobbyBgDeep, LobbyBgElevated, LobbyBgDeep)
+                        listOf(
+                            Color(0xFF0A101C),
+                            LobbyBgElevated,
+                            LobbyBgDeep
+                        )
                     )
                 )
         ) {
@@ -104,7 +108,9 @@ fun GameLobbyShell(
                             showBackButton = showBack,
                             onBack = onBack,
                             onToggleMute = viewModel::toggleQuickMute,
-                            onOpenSettings = { onNavigate(LobbyRoute.Settings) }
+                            onOpenSettings = { onNavigate(LobbyRoute.Settings) },
+                            onOpenCodex = { onNavigate(LobbyRoute.Codex) },
+                            isCodexActive = route is LobbyRoute.Codex
                         )
                         Box(
                             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -132,7 +138,9 @@ fun GameLobbyShell(
                         showBackButton = showBack,
                         onBack = onBack,
                         onToggleMute = viewModel::toggleQuickMute,
-                        onOpenSettings = { onNavigate(LobbyRoute.Settings) }
+                        onOpenSettings = { onNavigate(LobbyRoute.Settings) },
+                        onOpenCodex = { onNavigate(LobbyRoute.Codex) },
+                        isCodexActive = route is LobbyRoute.Codex
                     )
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         LobbyRouteContent(
@@ -272,10 +280,10 @@ private fun LobbyRouteContent(
                     onEquipLabHero = viewModel::equipLabHero,
                     onDeleteLabHero = viewModel::deleteLabHero
                 )
-                LobbyTab.CODEX -> LobbyCodexPage(
-                    seenTutorials = hud.progression.seenItemTutorials
-                )
             }
+            LobbyRoute.Codex -> LobbyCodexPage(
+                seenTutorials = hud.progression.seenItemTutorials
+            )
             LobbyRoute.CharacterStudio -> LobbyCharacterStudioPage(
                 initialConfig = hud.customConfig,
                 savedProfiles = hud.progression.savedAppearanceProfiles,
@@ -286,10 +294,14 @@ private fun LobbyRouteContent(
                 onSaveProfile = viewModel::saveAppearanceProfileProgression,
                 onDeleteProfile = viewModel::deleteAppearanceProfileProgression
             )
-            LobbyRoute.Settings -> LobbySettingsPage(
-                settings = hud.settings,
-                onUpdateSettings = viewModel::updateSettings
-            )
+            LobbyRoute.Settings -> {
+                val maxHz by viewModel.deviceMaxRefreshHz.collectAsStateWithLifecycle()
+                LobbySettingsPage(
+                    settings = hud.settings,
+                    deviceMaxRefreshHz = maxHz,
+                    onUpdateSettings = viewModel::updateSettings
+                )
+            }
         }
     }
 }

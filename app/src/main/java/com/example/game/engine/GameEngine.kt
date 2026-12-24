@@ -160,6 +160,62 @@ class GameEngine(
     private var stageCheckpointActivated: Boolean = false
     private val stageWeaponsUsed = mutableSetOf<WeaponType>()
     private var stageComboElementUsed: Boolean = false
+    var bossArenaLockedId: Int? = null
+        private set
+    var bossArenaLeftX: Float = 0f
+        private set
+    var bossArenaRightX: Float = 0f
+        private set
+
+    fun getBossArenaBounds(): Pair<Float, Float>? {
+        val lockId = bossArenaLockedId ?: return null
+        val boss = activeArea.enemies.firstOrNull {
+            it.id == lockId && !it.dead && it.state != EnemyState.FLIPPED_DYING
+        }
+        if (boss == null) {
+            bossArenaLockedId = null
+            return null
+        }
+        return bossArenaLeftX to bossArenaRightX
+    }
+
+    private fun computeBossArenaBounds(boss: EnemyEntity): Pair<Float, Float> {
+        val worldW = activeArea.widthTiles * TILE_SIZE
+        val rightX = if (!boss.type.isMiniBoss() && activeArea.bossArenaStopX != null) {
+            activeArea.bossArenaStopX!!.coerceAtMost(worldW)
+        } else {
+            val baseRight = if (boss.maxX > boss.minX) boss.maxX + boss.width + 26f else boss.x + boss.width + 96f
+            baseRight.coerceAtMost(worldW)
+        }
+        val rawLeft = if (boss.minX > 0f) boss.minX - 30f else rightX - 240f
+        val leftX = rawLeft.coerceAtLeast(0f).coerceAtMost((rightX - 160f).coerceAtLeast(0f))
+        return leftX to rightX
+    }
+
+    private fun updateBossArenaLock(activeBoss: EnemyEntity?) {
+        val lockId = bossArenaLockedId
+        if (lockId != null) {
+            val lockedBoss = activeArea.enemies.firstOrNull {
+                it.id == lockId && !it.dead && it.state != EnemyState.FLIPPED_DYING
+            }
+            if (lockedBoss == null) {
+                bossArenaLockedId = null
+                addPopup("عرصه باز شد!", mario.x, mario.y - 16f, 0xFF34D399L)
+                audio.playSfx(SfxType.CHECKPOINT)
+            }
+            return
+        }
+        if (activeBoss == null || activeBoss.dead || activeBoss.state == EnemyState.FLIPPED_DYING) return
+        val (leftX, rightX) = computeBossArenaBounds(activeBoss)
+        // Lock arena as soon as the player enters the boss zone (including sudden mini-bosses!)
+        if (mario.x + mario.width >= leftX + 6f && mario.x <= rightX - 6f) {
+            bossArenaLockedId = activeBoss.id
+            bossArenaLeftX = leftX
+            bossArenaRightX = rightX
+            addPopup("عرصه قفل شد!", mario.x, mario.y - 18f, 0xFFEF4444L)
+            audio.playSfx(SfxType.DANGER_ALERT)
+        }
+    }
 
     internal enum class BossHitSource { STOMP, WEAPON, MAGIC, SWORD }
 
@@ -873,27 +929,62 @@ class GameEngine(
     private fun configureAreaForDifficulty(area: LevelArea) {
         val ngMult = if (gameMode == GameMode.NEW_GAME_PLUS) 1.45f else 1f
         val challengeMult = if (gameMode == GameMode.CHALLENGE) 1.30f else 1f
+        val evoEnemyBoost = if (world >= 2) (1.08f + ((world - 2).coerceAtMost(12) * 0.03f)) else 1f
         for (e in area.enemies) {
             if (e.type.isBoss()) {
                 val baseHp = e.maxHp.coerceAtLeast(5)
-                val scaledHp = (baseHp * difficulty.bossHpMult * ngMult * challengeMult).roundToInt().coerceAtLeast(1)
+                val evoMult = if (world >= 2 || gameMode == GameMode.BOSS_RUSH) 1.55f else 1f
+                val scaledHp = (baseHp * difficulty.bossHpMult * evoMult * ngMult * challengeMult).roundToInt().coerceAtLeast(1)
                 e.maxHp = scaledHp
                 e.hp = scaledHp
             } else {
-                e.vx *= difficulty.enemySpeedMult * (if (gameMode == GameMode.NEW_GAME_PLUS) 1.15f else 1f)
+                e.vx *= difficulty.enemySpeedMult * evoEnemyBoost * (if (gameMode == GameMode.NEW_GAME_PLUS) 1.15f else 1f)
             }
         }
         val barBoost = when (difficulty) {
-            DifficultyLevel.EASY -> 0.80f
-            DifficultyLevel.NORMAL -> 1.0f
-            DifficultyLevel.HARD -> 1.25f
-            DifficultyLevel.VERY_HARD -> 1.38f
-            DifficultyLevel.LEGENDARY -> 1.48f
-            DifficultyLevel.NIGHTMARE -> 1.55f
+            DifficultyLevel.EASY -> 0.85f
+            DifficultyLevel.NORMAL -> if (world >= 2) 1.18f else 1.0f
+            DifficultyLevel.HARD -> 1.32f
+            DifficultyLevel.VERY_HARD -> 1.46f
+            DifficultyLevel.LEGENDARY -> 1.58f
+            DifficultyLevel.NIGHTMARE -> 1.68f
         }
+        val themeHazardKind = if (world >= 2) RotatingHazardKind.forTheme(area.theme) else RotatingHazardKind.FIRE_BAR
+        val themeArms = if (world >= 2) when (themeHazardKind) {
+            RotatingHazardKind.ICE_SHARD_WHEEL -> if (world >= 8) 4 else 2
+            RotatingHazardKind.FIRE_BAR -> if (world >= 12) 2 else 1
+            else -> 2
+        } else 1
         for (i in area.fireBars.indices) {
             val b = area.fireBars[i]
-            area.fireBars[i] = b.copy(angularSpeed = b.angularSpeed * barBoost)
+            val kind = if (world >= 2) themeHazardKind else b.kind
+            area.fireBars[i] = b.copy(
+                angularSpeed = b.angularSpeed * barBoost,
+                kind = kind,
+                arms = if (world >= 2) maxOf(b.arms, themeArms) else b.arms
+            )
+        }
+        // Guarantee every Evolution world (2..26) has its own themed spinning traps (Classic 1-4 stays pure!)
+        if (world >= 2 && area.fireBars.size < 3) {
+            val stopTile = ((area.bossArenaStopX ?: (area.widthTiles * TILE_SIZE)) / TILE_SIZE).toInt() - 20
+            val span = (stopTile - 32).coerceAtLeast(1)
+            val needed = (3 - area.fireBars.size).coerceAtLeast(0)
+            for (idx in 0 until needed) {
+                val tx = 30 + ((idx + 1) * span) / (needed + 1)
+                if (tx in 24 until area.widthTiles - 16) {
+                    val py = if (themeHazardKind == RotatingHazardKind.ABYSS_JELLY_RING) 7.5f else 9.0f
+                    val dir = if (idx % 2 == 0) 1f else -1f
+                    area.fireBars += FireBar(
+                        centerX = tx * TILE_SIZE + 8f,
+                        centerY = py * TILE_SIZE,
+                        count = if (world >= 10) 6 else 5,
+                        angularSpeed = dir * (1.85f + (world.coerceAtMost(15) * 0.06f)) * barBoost,
+                        angle = idx * 1.4f,
+                        kind = themeHazardKind,
+                        arms = themeArms
+                    )
+                }
+            }
         }
         if (difficulty in setOf(DifficultyLevel.VERY_HARD, DifficultyLevel.LEGENDARY, DifficultyLevel.NIGHTMARE) ||
             gameMode == GameMode.NEW_GAME_PLUS
@@ -990,6 +1081,9 @@ class GameEngine(
         screenShakeY = 0f
         hitStopTimer = 0f
         slowMoTimer = 0f
+        bossArenaLockedId = null
+        bossArenaLeftX = 0f
+        bossArenaRightX = 0f
     }
 
     private fun clearTransientEntities() {
@@ -1217,6 +1311,7 @@ class GameEngine(
                 audio.setMusic(activeArea.theme, starActive = mario.starTimer > 0f, bossActive = true)
             }
         }
+        updateBossArenaLock(activeBoss)
         if (activeBoss != null) {
             updateBossReinforcements(dt, activeBoss)
         }
@@ -1898,15 +1993,28 @@ class GameEngine(
         }
 
         mario.x += mario.vx * dt
-        if (mario.x < cameraX) {
-            mario.x = cameraX
-            if (mario.vx < 0f) mario.vx = 0f
-        }
-        val activeBoss = getActiveBoss()
-        val stopX = activeArea.bossArenaStopX
-        if (activeBoss != null && !activeBoss.type.isMiniBoss() && stopX != null && mario.x + mario.width > stopX) {
-            mario.x = stopX - mario.width
-            if (mario.vx > 0f) mario.vx = 0f
+        val arenaBounds = getBossArenaBounds()
+        if (arenaBounds != null) {
+            val (lockLeft, lockRight) = arenaBounds
+            if (mario.x < lockLeft) {
+                mario.x = lockLeft
+                if (mario.vx < 0f) mario.vx = 0f
+            }
+            if (mario.x + mario.width > lockRight) {
+                mario.x = lockRight - mario.width
+                if (mario.vx > 0f) mario.vx = 0f
+            }
+        } else {
+            if (mario.x < cameraX) {
+                mario.x = cameraX
+                if (mario.vx < 0f) mario.vx = 0f
+            }
+            val activeBoss = getActiveBoss()
+            val stopX = activeArea.bossArenaStopX
+            if (activeBoss != null && !activeBoss.type.isMiniBoss() && stopX != null && mario.x + mario.width > stopX) {
+                mario.x = stopX - mario.width
+                if (mario.vx > 0f) mario.vx = 0f
+            }
         }
         val maxWorldX = activeArea.widthTiles * TILE_SIZE - mario.width
         if (mario.x > maxWorldX) {
@@ -2490,6 +2598,7 @@ class GameEngine(
     }
 
     private fun checkPipeWarp(input: InputState): Boolean {
+        if (getBossArenaBounds() != null) return false
         if (mario.onGround && input.down) {
             val footTileY = ((mario.y + mario.height + 2f) / TILE_SIZE).toInt()
             val centerTileX = ((mario.x + mario.width * 0.5f) / TILE_SIZE).toInt()
@@ -2525,6 +2634,7 @@ class GameEngine(
         val target = pipeTarget ?: return
         pipeTarget = null
         inSubArea = target.toSubArea
+        bossArenaLockedId = null
         activeArea = if (target.toSubArea && currentLevel.subArea != null) currentLevel.subArea!! else currentLevel.mainArea
         mario.x = target.destX
         mario.y = target.destY
@@ -2889,6 +2999,12 @@ class GameEngine(
         bulletKind: BulletKind? = null
     ): Boolean {
         if (boss.dead || boss.state == EnemyState.FLIPPED_DYING) return false
+        if (boss.spawnShieldTimer > 0f) {
+            spawnImpactSparks(boss.x + boss.width * 0.5f, boss.y + boss.height * 0.45f, 0xFF38BDF8L)
+            addPopup("سپر ورود!", boss.x, boss.y - 12f, 0xFF38BDF8L)
+            audio.playSfx(SfxType.SHIELD_BLOCK)
+            return false
+        }
 
         val isHeavyOrExplosiveBullet = bulletKind in setOf(
             BulletKind.RPG_ROCKET, BulletKind.CLUSTER_SHELL, BulletKind.GRENADE,
@@ -2987,10 +3103,10 @@ class GameEngine(
 
         if (boss.bossHurtCooldown > 0f && source != BossHitSource.STOMP) return false
 
-        val dmg = rawDmg.coerceIn(1, 4)
+        val dmg = rawDmg.coerceIn(1, 3)
         boss.hp = (boss.hp - dmg).coerceAtLeast(0)
         boss.hitFlashTimer = 0.14f
-        boss.bossHurtCooldown = 0.09f
+        boss.bossHurtCooldown = 0.12f
         chargeMeters(rageGain = 10f, ultGain = 12f)
         registerComboAndOverdrive(14f)
         hitStopTimer = 0.025f
@@ -3900,8 +4016,16 @@ class GameEngine(
                 continue
             }
             if (e.bossHurtCooldown > 0f) e.bossHurtCooldown = (e.bossHurtCooldown - dt).coerceAtLeast(0f)
+            if (e.spawnShieldTimer > 0f) e.spawnShieldTimer = (e.spawnShieldTimer - dt).coerceAtLeast(0f)
             if (!e.active) {
-                if (e.x <= cameraX + viewportWidthPx + 48f) e.active = true else continue
+                if (e.x <= cameraX + viewportWidthPx + 48f) {
+                    e.active = true
+                    if (e.type.isBoss()) {
+                        e.spawnShieldTimer = 1.15f
+                        e.telegraphTimer = 0.85f
+                        e.telegraphLabel = "سپر ورود!"
+                    }
+                } else continue
             }
             e.animTimer += dt
 
@@ -4402,9 +4526,44 @@ class GameEngine(
         }
     }
 
+    private fun EnemyType.usesClassicSimpleAi(): Boolean = when (this) {
+        EnemyType.GOOMBA,
+        EnemyType.GREEN_KOOPA,
+        EnemyType.RED_KOOPA,
+        EnemyType.BUZZY_BEETLE,
+        EnemyType.PARATROOPA,
+        EnemyType.PIRANHA_PLANT,
+        EnemyType.PODOBOO,
+        EnemyType.BOMB_OMB,
+        EnemyType.HAMMER_BRO -> true
+        else -> false
+    }
+
     internal fun updateWalkingOrShellEnemy(e: EnemyEntity, dt: Float) {
         val gravity = if (e.type == EnemyType.PARATROOPA) 520f else 760f
+        val isClassicSimple = e.type.usesClassicSimpleAi()
         e.vy = (e.vy + gravity * dt).coerceAtMost(290f)
+        if (e.jumpTimer > 0f) e.jumpTimer = (e.jumpTimer - dt).coerceAtLeast(0f)
+
+        // Advanced defensive AI ONLY for new modern enemies (classic enemies keep original patrol behavior)
+        if (!isClassicSimple && e.state == EnemyState.WALKING && abs(e.vx) > 5f && e.vy == 0f && e.type != EnemyType.SPIKE_TANK) {
+            val threatBullet = bullets.firstOrNull { b ->
+                val dx = (e.x + e.width * 0.5f) - b.x
+                val approaching = (b.vx > 0f && dx in 18f..62f) || (b.vx < 0f && dx in -62f..-18f)
+                approaching && abs(b.y - (e.y + e.height * 0.5f)) < 16f
+            }
+            if (threatBullet != null) {
+                if (e.type == EnemyType.SHIELD_KNIGHT || e.type == EnemyType.ARMORED_KOOPA) {
+                    // Turn shield toward incoming bullet!
+                    e.facingRight = threatBullet.x >= e.x
+                } else if (e.jumpTimer <= 0f) {
+                    e.vy = -170f
+                    e.jumpTimer = 1.65f
+                    e.telegraphTimer = 0.2f
+                    e.telegraphLabel = "!"
+                }
+            }
+        }
 
         e.x += e.vx * dt
         val leftT = (e.x / TILE_SIZE).toInt()
@@ -4415,9 +4574,32 @@ class GameEngine(
         var hitWall = false
         for (ty in topT..bottomT) {
             if (e.vx > 0f && isSolidTileAt(rightT, ty)) {
-                e.x = rightT * TILE_SIZE - e.width - 0.5f; e.vx = -abs(e.vx); hitWall = true; break
+                // Only new/advanced enemies hop over low 1-tile obstacles; classic enemies turn around simply
+                if (!isClassicSimple && e.state == EnemyState.WALKING && e.vy == 0f && e.jumpTimer <= 0f &&
+                    !isSolidTileAt(rightT, ty - 1) && !isSolidTileAt(rightT, ty - 2)
+                ) {
+                    e.x = rightT * TILE_SIZE - e.width - 0.5f
+                    e.vy = -195f
+                    e.jumpTimer = 1.2f
+                } else {
+                    e.x = rightT * TILE_SIZE - e.width - 0.5f
+                    e.vx = -abs(e.vx)
+                    hitWall = true
+                }
+                break
             } else if (e.vx < 0f && isSolidTileAt(leftT, ty)) {
-                e.x = (leftT + 1) * TILE_SIZE + 0.5f; e.vx = abs(e.vx); hitWall = true; break
+                if (!isClassicSimple && e.state == EnemyState.WALKING && e.vy == 0f && e.jumpTimer <= 0f &&
+                    !isSolidTileAt(leftT, ty - 1) && !isSolidTileAt(leftT, ty - 2)
+                ) {
+                    e.x = (leftT + 1) * TILE_SIZE + 0.5f
+                    e.vy = -195f
+                    e.jumpTimer = 1.2f
+                } else {
+                    e.x = (leftT + 1) * TILE_SIZE + 0.5f
+                    e.vx = abs(e.vx)
+                    hitWall = true
+                }
+                break
             }
         }
         if (hitWall && e.state == EnemyState.SHELL_MOVING) audio.playSfx(SfxType.BUMP)
@@ -4431,9 +4613,15 @@ class GameEngine(
             e.y = footT * TILE_SIZE - e.height
             e.vy = if (e.type == EnemyType.PARATROOPA && e.state == EnemyState.WALKING) -200f else 0f
 
-            if (e.type == EnemyType.RED_KOOPA && e.state == EnemyState.WALKING) {
-                val aheadX = if (e.vx > 0f) ((e.x + e.width + 2f) / TILE_SIZE).toInt() else ((e.x - 2f) / TILE_SIZE).toInt()
-                if (!isSolidTileAt(aheadX, footT)) { e.vx = -e.vx; e.facingRight = e.vx > 0f }
+            // Classic Red Koopa and new advanced enemies turn safely at ledges; classic Goomba/Green Koopa walk like original SMB
+            val shouldTurnAtLedge = !isClassicSimple || e.type == EnemyType.RED_KOOPA
+            if (shouldTurnAtLedge && e.state == EnemyState.WALKING && e.type != EnemyType.PARATROOPA && abs(e.vx) > 2f) {
+                val aheadX = if (e.vx > 0f) ((e.x + e.width + 3f) / TILE_SIZE).toInt() else ((e.x - 3f) / TILE_SIZE).toInt()
+                val hasFloorAhead = isSolidTileAt(aheadX, footT) || isSolidTileAt(aheadX, footT + 1)
+                if (!hasFloorAhead) {
+                    e.vx = -e.vx
+                    e.facingRight = e.vx > 0f
+                }
             }
         }
     }
@@ -4645,15 +4833,101 @@ class GameEngine(
 
     private fun updateFireBars(dt: Float) {
         for (bar in activeArea.fireBars) {
-            bar.angle += bar.angularSpeed * dt
-            for (i in 0 until bar.count) {
-                val dist = i * 8f
-                val fx = bar.centerX + cos(bar.angle) * dist - 3f
-                val fy = bar.centerY + sin(bar.angle) * dist - 3f
-                if (aabbOverlap(mario.x + 2f, mario.y + 2f, mario.width - 4f, mario.height - 4f, fx, fy, 6f, 6f)) {
-                    damageMario()
-                    if (phase != GamePhase.PLAYING) return
+            // Theme-unique rotation behavior per world!
+            val stepSpeed = when (bar.kind) {
+                RotatingHazardKind.ELECTRIC_ROTOR -> {
+                    bar.reverseTimer += dt
+                    if (bar.reverseTimer >= 2.2f) {
+                        bar.reverseTimer = 0f
+                        bar.dirSign = -bar.dirSign
+                    }
+                    bar.angularSpeed * bar.dirSign
                 }
+                RotatingHazardKind.GEAR_BLADE -> {
+                    bar.reverseTimer += dt
+                    val tickPhase = bar.reverseTimer % 1.4f
+                    if (tickPhase < 0.35f) bar.angularSpeed * 0.15f else bar.angularSpeed * 1.45f
+                }
+                RotatingHazardKind.SHADOW_SCYTHE -> {
+                    val distToMario = kotlin.math.hypot(
+                        (mario.x - bar.centerX).toDouble(),
+                        (mario.y - bar.centerY).toDouble()
+                    ).toFloat()
+                    if (distToMario < 86f) bar.angularSpeed * 1.65f else bar.angularSpeed * 0.85f
+                }
+                RotatingHazardKind.POISON_WHIP -> {
+                    bar.reverseTimer += dt
+                    bar.angularSpeed * (0.65f + kotlin.math.abs(sin(bar.reverseTimer * 2.4f)) * 0.9f)
+                }
+                RotatingHazardKind.ICE_SHARD_WHEEL -> {
+                    bar.reverseTimer += dt
+                    bar.angularSpeed * (0.75f + 0.5f * sin(bar.reverseTimer * 3.0f))
+                }
+                else -> bar.angularSpeed
+            }
+            bar.angle += stepSpeed * dt
+
+            val arms = bar.arms.coerceIn(1, 4)
+            var hit = false
+            for (armIdx in 0 until arms) {
+                val armAngle = bar.angle + (armIdx * (Math.PI * 2.0) / arms).toFloat()
+                val cosA = cos(armAngle)
+                val sinA = sin(armAngle)
+                val startIdx = if (bar.kind == RotatingHazardKind.FIRE_BAR) 0 else 1
+                for (i in startIdx until bar.count) {
+                    val pulse = if (bar.kind == RotatingHazardKind.ABYSS_JELLY_RING) {
+                        1f + sin(globalAnimTimer * 6f + i).toFloat() * 0.14f
+                    } else 1f
+                    val dist = i * bar.radiusStep * pulse
+                    val fx = bar.centerX + cosA * dist - 3f
+                    val fy = bar.centerY + sinA * dist - 3f
+                    if (aabbOverlap(mario.x + 2f, mario.y + 2f, mario.width - 4f, mario.height - 4f, fx, fy, 6f, 6f)) {
+                        // Theme-unique contact knockback & feedback
+                        val pushDir = if (mario.x >= bar.centerX) 1f else -1f
+                        when (bar.kind) {
+                            RotatingHazardKind.SAND_WHIRLWIND -> {
+                                mario.vx = pushDir * 175f
+                                mario.vy = -120f
+                                addPopup("طوفان شن!", mario.x, mario.y - 10f, bar.kind.primaryColorArgb)
+                            }
+                            RotatingHazardKind.ICE_SHARD_WHEEL -> {
+                                mario.vx *= 0.25f
+                                mario.vy = -90f
+                                addPopup("یخ‌زدگی!", mario.x, mario.y - 10f, bar.kind.primaryColorArgb)
+                            }
+                            RotatingHazardKind.ELECTRIC_ROTOR -> {
+                                mario.vx = pushDir * 145f
+                                mario.vy = -165f
+                                addPopup("شوک برق!", mario.x, mario.y - 10f, bar.kind.primaryColorArgb)
+                            }
+                            RotatingHazardKind.POISON_WHIP -> {
+                                mario.vx = pushDir * 95f
+                                addPopup("سم!", mario.x, mario.y - 10f, bar.kind.primaryColorArgb)
+                            }
+                            RotatingHazardKind.SHADOW_SCYTHE -> {
+                                mario.vx = pushDir * 165f
+                                mario.vy = -140f
+                                addPopup("داس سایه!", mario.x, mario.y - 10f, bar.kind.secondaryColorArgb)
+                            }
+                            RotatingHazardKind.GEAR_BLADE -> {
+                                mario.vx = pushDir * 190f
+                                mario.vy = -135f
+                                addPopup("تیغ چرخ‌دنده!", mario.x, mario.y - 10f, bar.kind.primaryColorArgb)
+                            }
+                            RotatingHazardKind.ABYSS_JELLY_RING -> {
+                                mario.vx = pushDir * 135f
+                                mario.vy = -110f
+                                addPopup("گزش دریایی!", mario.x, mario.y - 10f, bar.kind.primaryColorArgb)
+                            }
+                            RotatingHazardKind.FIRE_BAR -> Unit
+                        }
+                        damageMario()
+                        hit = true
+                        if (phase != GamePhase.PLAYING) return
+                        break
+                    }
+                }
+                if (hit) break
             }
         }
     }

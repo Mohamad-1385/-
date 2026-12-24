@@ -782,6 +782,7 @@ fun ModernActionCluster(
     hapticEnabled: Boolean,
     onActionChanged: (runFire: Boolean, jump: Boolean, dash: Boolean, magic: Boolean, sword: Boolean) -> Unit,
     translucent: Boolean = false,
+    compact: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val callback by rememberUpdatedState(onActionChanged)
@@ -801,8 +802,8 @@ fun ModernActionCluster(
     val magicCd = stringResource(R.string.cd_btn_magic)
     val swordCd = stringResource(R.string.cd_btn_sword)
 
-    val clusterW = 216.dp
-    val clusterH = 166.dp
+    val clusterW = if (compact) 186.dp else 216.dp
+    val clusterH = if (compact) 152.dp else 166.dp
 
     Box(
         modifier = modifier
@@ -1122,6 +1123,7 @@ fun ClassicArcadeActionCluster(
     hapticEnabled: Boolean,
     onActionChanged: (runFire: Boolean, jump: Boolean, dash: Boolean, magic: Boolean, sword: Boolean) -> Unit,
     translucent: Boolean = false,
+    compact: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val callback by rememberUpdatedState(onActionChanged)
@@ -1142,8 +1144,8 @@ fun ClassicArcadeActionCluster(
     val swordCd = stringResource(R.string.cd_btn_sword)
 
     // Generous vertical space so B sits clearly lower-left and A clearly higher-right
-    val clusterW = 210.dp
-    val clusterH = 188.dp
+    val clusterW = if (compact) 186.dp else 210.dp
+    val clusterH = if (compact) 168.dp else 188.dp
 
     Box(
         modifier = modifier

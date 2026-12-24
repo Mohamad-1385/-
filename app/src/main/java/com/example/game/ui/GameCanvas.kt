@@ -340,14 +340,36 @@ fun GameCanvas(
 
             // 10. Enemies, Mini-Bosses & Bosses
             val activeBoss = engine.getActiveBoss()
-            area.bossArenaStopX?.let { stopX ->
-                if (activeBoss != null && stopX + 12f >= camX && stopX - 12f <= camX + worldViewportW) {
-                    drawLine(
-                        color = Color(0xCCEF4444),
-                        start = Offset(stopX, 32f),
-                        end = Offset(stopX, 13f * TILE_SIZE),
-                        strokeWidth = 3f
-                    )
+            val arenaBounds = engine.getBossArenaBounds()
+            if (arenaBounds != null) {
+                val (lockLeft, lockRight) = arenaBounds
+                val pulse = 0.6f + 0.35f * sin(animT * 7f).toFloat()
+                listOf(lockLeft, lockRight).forEach { bx ->
+                    if (bx + 16f >= camX && bx - 16f <= camX + worldViewportW) {
+                        drawLine(
+                            color = Color(0xFFEF4444).copy(alpha = 0.30f * pulse),
+                            start = Offset(bx, 18f),
+                            end = Offset(bx, 13f * TILE_SIZE),
+                            strokeWidth = 9f
+                        )
+                        drawLine(
+                            color = Color(0xFFFCA5A5).copy(alpha = 0.85f * pulse),
+                            start = Offset(bx, 18f),
+                            end = Offset(bx, 13f * TILE_SIZE),
+                            strokeWidth = 2.6f
+                        )
+                    }
+                }
+            } else {
+                area.bossArenaStopX?.let { stopX ->
+                    if (activeBoss != null && stopX + 12f >= camX && stopX - 12f <= camX + worldViewportW) {
+                        drawLine(
+                            color = Color(0xCCEF4444),
+                            start = Offset(stopX, 32f),
+                            end = Offset(stopX, 13f * TILE_SIZE),
+                            strokeWidth = 3f
+                        )
+                    }
                 }
             }
             for (e in area.enemies) {
@@ -356,16 +378,125 @@ fun GameCanvas(
                 drawEnemy(e, area.theme, animT, popupPaint)
             }
 
-            // 11. Fire Bars, Bowser Fire & Boss Projectiles
+            // 11. World-Unique Rotating Hazards (Fire Bar, Poison Whip, Ice Wheel, Tesla Rotor, Desert Pinwheel, Shadow Scythe, Gear Blade, Abyss Ring)
             for (bar in area.fireBars) {
-                if (bar.centerX + 64f < camX || bar.centerX - 64f > camX + worldViewportW) continue
-                val fb = if ((animT * 12f).toInt() % 2 == 0) PixelArtAssets.fireballA else PixelArtAssets.fireballB
-                for (i in 0 until bar.count) {
-                    val dist = i * 8f
-                    val fx = bar.centerX + cos(bar.angle) * dist - 4f
-                    val fy = bar.centerY + sin(bar.angle) * dist - 4f
-                    drawCircle(Color(0x44FB923C), radius = 6f, center = Offset(fx + 4f, fy + 4f))
-                    drawSprite(fb, fx, fy, 8f, 8f)
+                if (bar.centerX + 80f < camX || bar.centerX - 80f > camX + worldViewportW) continue
+                val kind = bar.kind
+                val primary = Color(kind.primaryColorArgb)
+                val secondary = Color(kind.secondaryColorArgb)
+                val arms = bar.arms.coerceIn(1, 4)
+
+                // Central rotating pivot hub
+                drawCircle(Color(0xFF0B1220), radius = 5.5f, center = Offset(bar.centerX, bar.centerY))
+                drawCircle(primary, radius = 3.6f, center = Offset(bar.centerX, bar.centerY))
+
+                for (armIdx in 0 until arms) {
+                    val armAngle = bar.angle + (armIdx * (Math.PI * 2.0) / arms).toFloat()
+                    val cosA = cos(armAngle)
+                    val sinA = sin(armAngle)
+                    val tipDist = (bar.count - 1).coerceAtLeast(1) * bar.radiusStep
+                    val tipX = bar.centerX + cosA * tipDist
+                    val tipY = bar.centerY + sinA * tipDist
+
+                    when (kind) {
+                        RotatingHazardKind.FIRE_BAR -> {
+                            val fb = if ((animT * 12f).toInt() % 2 == 0) PixelArtAssets.fireballA else PixelArtAssets.fireballB
+                            for (i in 0 until bar.count) {
+                                val dist = i * bar.radiusStep
+                                val fx = bar.centerX + cosA * dist - 4f
+                                val fy = bar.centerY + sinA * dist - 4f
+                                drawCircle(Color(0x44FB923C), radius = 6f, center = Offset(fx + 4f, fy + 4f))
+                                drawSprite(fb, fx, fy, 8f, 8f)
+                            }
+                        }
+                        RotatingHazardKind.POISON_WHIP -> {
+                            // Glowing toxic vine stem + thorny spore bulbs
+                            drawLine(Color(0xFF365314), Offset(bar.centerX, bar.centerY), Offset(tipX, tipY), strokeWidth = 3.5f)
+                            for (i in 1 until bar.count) {
+                                val dist = i * bar.radiusStep
+                                val fx = bar.centerX + cosA * dist
+                                val fy = bar.centerY + sinA * dist
+                                drawCircle(primary.copy(alpha = 0.35f), radius = 6f, center = Offset(fx, fy))
+                                drawCircle(if (i % 2 == 0) primary else secondary, radius = if (i == bar.count - 1) 4.8f else 3.2f, center = Offset(fx, fy))
+                            }
+                        }
+                        RotatingHazardKind.ICE_SHARD_WHEEL -> {
+                            // Sharp crystalline icicle lance
+                            drawLine(secondary, Offset(bar.centerX, bar.centerY), Offset(tipX, tipY), strokeWidth = 3.2f)
+                            for (i in 1 until bar.count) {
+                                val dist = i * bar.radiusStep
+                                val fx = bar.centerX + cosA * dist
+                                val fy = bar.centerY + sinA * dist
+                                val diamond = Path().apply {
+                                    moveTo(fx + cosA * 4.5f, fy + sinA * 4.5f)
+                                    lineTo(fx - sinA * 3.8f, fy + cosA * 3.8f)
+                                    lineTo(fx - cosA * 3.5f, fy - sinA * 3.5f)
+                                    lineTo(fx + sinA * 3.8f, fy - cosA * 3.8f)
+                                    close()
+                                }
+                                drawPath(diamond, if (i == bar.count - 1) secondary else primary)
+                            }
+                        }
+                        RotatingHazardKind.ELECTRIC_ROTOR -> {
+                            // Crackling jagged Tesla plasma arc
+                            var prevX = bar.centerX
+                            var prevY = bar.centerY
+                            for (i in 1 until bar.count) {
+                                val dist = i * bar.radiusStep
+                                val jitter = if ((animT * 24f + i + armIdx).toInt() % 2 == 0) 2.5f else -2.5f
+                                val fx = bar.centerX + cosA * dist - sinA * jitter
+                                val fy = bar.centerY + sinA * dist + cosA * jitter
+                                drawLine(secondary.copy(alpha = 0.55f), Offset(prevX, prevY), Offset(fx, fy), strokeWidth = 5f)
+                                drawLine(primary, Offset(prevX, prevY), Offset(fx, fy), strokeWidth = 2f)
+                                prevX = fx
+                                prevY = fy
+                            }
+                            drawCircle(primary, radius = 4.6f, center = Offset(tipX, tipY))
+                            drawCircle(Color.White, radius = 2.2f, center = Offset(tipX, tipY))
+                        }
+                        RotatingHazardKind.SAND_WHIRLWIND -> {
+                            // Golden scimitar whirlwind blade
+                            drawLine(Color(0xFF92400E), Offset(bar.centerX, bar.centerY), Offset(tipX, tipY), strokeWidth = 2.8f)
+                            for (i in 1 until bar.count) {
+                                val dist = i * bar.radiusStep
+                                val fx = bar.centerX + cosA * dist
+                                val fy = bar.centerY + sinA * dist
+                                drawCircle(secondary.copy(alpha = 0.30f), radius = 6.2f, center = Offset(fx, fy))
+                                drawCircle(if (i == bar.count - 1) secondary else primary, radius = if (i == bar.count - 1) 4.4f else 2.8f, center = Offset(fx, fy))
+                            }
+                        }
+                        RotatingHazardKind.SHADOW_SCYTHE -> {
+                            // Dark violet-crimson scythe beam with glowing crescent tip
+                            drawLine(Color(0xFF3B0764), Offset(bar.centerX, bar.centerY), Offset(tipX, tipY), strokeWidth = 3.5f)
+                            drawLine(primary, Offset(bar.centerX, bar.centerY), Offset(tipX, tipY), strokeWidth = 1.6f)
+                            drawCircle(secondary.copy(alpha = 0.45f), radius = 7.5f, center = Offset(tipX, tipY))
+                            drawCircle(secondary, radius = 4.6f, center = Offset(tipX, tipY))
+                            drawCircle(Color(0xFF090512), radius = 2.2f, center = Offset(tipX - cosA * 1.5f, tipY - sinA * 1.5f))
+                        }
+                        RotatingHazardKind.GEAR_BLADE -> {
+                            // Steel rod + spinning brass saw-gear teeth
+                            drawLine(secondary, Offset(bar.centerX, bar.centerY), Offset(tipX, tipY), strokeWidth = 3.6f)
+                            for (i in 1 until bar.count) {
+                                val dist = i * bar.radiusStep
+                                val fx = bar.centerX + cosA * dist
+                                val fy = bar.centerY + sinA * dist
+                                drawCircle(Color(0xFF1E293B), radius = 4.2f, center = Offset(fx, fy))
+                                drawCircle(if (i == bar.count - 1) Color(0xFFEF4444) else primary, radius = 2.6f, center = Offset(fx, fy))
+                            }
+                        }
+                        RotatingHazardKind.ABYSS_JELLY_RING -> {
+                            // Glowing undulating sea-urchin electric tentacle
+                            drawLine(primary.copy(alpha = 0.55f), Offset(bar.centerX, bar.centerY), Offset(tipX, tipY), strokeWidth = 3.2f)
+                            for (i in 1 until bar.count) {
+                                val pulse = 1f + sin(animT * 6f + i).toFloat() * 0.14f
+                                val dist = i * bar.radiusStep * pulse
+                                val fx = bar.centerX + cosA * dist
+                                val fy = bar.centerY + sinA * dist
+                                drawCircle(secondary.copy(alpha = 0.40f), radius = 5.4f, center = Offset(fx, fy))
+                                drawCircle(primary, radius = 3.0f, center = Offset(fx, fy))
+                            }
+                        }
+                    }
                 }
             }
 
@@ -1451,15 +1582,15 @@ private fun DrawScope.drawPlayerWithWeapon(engine: GameEngine, animT: Float) {
                 muzzleFlash = m.muzzleFlashTimer > 0f
             )
         } else {
-            val gunW = when (m.weaponType) {
-                WeaponType.CALIBER, WeaponType.RPG, WeaponType.MINIGUN -> 22f
-                else -> 20f
-            }
-            val gunH = 8.5f
-            val gunX = if (m.facingRight) m.x + 2f + recoilShift else m.x - (gunW - 10f) + recoilShift
-            val gunY = m.y + (if (isBig) 10f else 4f)
             val gunPair = PixelArtAssets.weaponFor(m.weaponType, m.akLevel)
             val gunBmp = if (m.facingRight) gunPair.right else gunPair.left
+            val gunW = when (m.weaponType) {
+                WeaponType.CALIBER, WeaponType.RPG, WeaponType.MINIGUN, WeaponType.RAILGUN -> 24f
+                else -> 21f
+            }
+            val gunH = (gunW * gunBmp.height.toFloat() / gunBmp.width.coerceAtLeast(1).toFloat()).coerceIn(7.5f, 15f)
+            val gunX = if (m.facingRight) m.x + 2f + recoilShift else m.x - (gunW - 10f) + recoilShift
+            val gunY = m.y + (if (isBig) 10f else 4f) - (gunH - 8.5f) * 0.5f
             drawSprite(gunBmp, gunX, gunY, gunW, gunH)
 
             if (m.muzzleFlashTimer > 0f) {

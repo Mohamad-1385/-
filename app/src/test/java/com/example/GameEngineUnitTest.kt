@@ -43,9 +43,11 @@ import com.example.game.model.SkillNode
 import com.example.game.model.SpecialChallenge
 import com.example.game.model.TOTAL_STORY_STAGES
 import com.example.game.model.TntCrate
+import com.example.game.model.WeaponLoadoutCategory
 import com.example.game.model.WeaponRarity
 import com.example.game.model.WeaponType
 import com.example.game.model.WeaponUpgradeEntry
+import com.example.game.model.loadoutCategory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -264,14 +266,14 @@ class GameEngineUnitTest {
     }
 
     @Test
-    fun `default walk speed matches authentic pace and double jump is off by default`() {
+    fun `default walk speed matches authentic pace and double jump is enabled by default`() {
         val engine = createEngine()
         advanceToPlay(engine)
         repeat(60) {
             engine.update(1f / 60f, InputState(right = true))
         }
         assertTrue("Normal walking speed (${engine.mario.vx}) must stay <= 95 px/s", engine.mario.vx <= 95f)
-        assertTrue("Default double jump must be disabled so Mario does not fly", !engine.settings.doubleJumpEnabled)
+        assertTrue("Double jump must be enabled by default", engine.settings.doubleJumpEnabled)
     }
 
     @Test
@@ -1515,6 +1517,128 @@ class GameEngineUnitTest {
 
         engine.selectWeapon(WeaponType.AK47)
         assertNull("Selecting a standard weapon must clear equippedLabWeaponId", engine.progression.equippedLabWeaponId)
+    }
+
+    @Test
+    fun `boss arena locks left and right bounds and unlocks on defeat`() {
+        val engine = createEngine()
+        engine.selectDifficulty(DifficultyLevel.NORMAL)
+        advanceToPlay(engine, stage = 1)
+        val boss = engine.activeArea.enemies.first { it.type == EnemyType.MUSHROOM_BOSS }
+        boss.active = true
+        boss.vx = 0f
+        boss.jumpTimer = 99f
+        boss.bossAttackTimer = 99f
+
+        engine.mario.x = boss.x - 40f
+        engine.mario.y = boss.y + 4f
+        engine.mario.onGround = true
+        engine.update(1f / 60f, InputState())
+
+        val bounds = engine.getBossArenaBounds()
+        assertNotNull("Boss arena must lock when player enters boss zone", bounds)
+        val (leftX, rightX) = bounds!!
+        assertTrue("Arena left bound must be left of right bound", leftX < rightX)
+
+        // Try escaping left
+        engine.mario.x = leftX + 2f
+        repeat(20) { engine.update(1f / 60f, InputState(left = true)) }
+        assertTrue("Player must NOT escape left past locked arena wall", engine.mario.x >= leftX - 0.1f)
+
+        // Try escaping right
+        engine.mario.x = rightX - engine.mario.width - 2f
+        repeat(20) { engine.update(1f / 60f, InputState(right = true)) }
+        assertTrue("Player must NOT escape right past locked arena wall", engine.mario.x + engine.mario.width <= rightX + 0.1f)
+
+        // Defeat boss -> arena unlocks
+        boss.dead = true
+        engine.update(1f / 60f, InputState())
+        assertNull("Boss arena must unlock after boss defeat", engine.getBossArenaBounds())
+    }
+
+    @Test
+    fun `boss entrance spawn shield prevents instant pre-arrival kill`() {
+        val engine = createEngine()
+        engine.selectDifficulty(DifficultyLevel.NORMAL)
+        advanceToPlay(engine, stage = 1)
+        val boss = engine.activeArea.enemies.first { it.type == EnemyType.MUSHROOM_BOSS }
+        val startHp = boss.hp
+        boss.active = true
+        boss.spawnShieldTimer = 1.0f
+
+        assertFalse("Boss with active spawn shield must reject damage", engine.damageBoss(boss, 3, GameEngine.BossHitSource.WEAPON))
+        assertEquals("HP must stay intact during spawn shield", startHp, boss.hp)
+
+        boss.spawnShieldTimer = 0f
+        assertTrue("Boss without spawn shield must accept damage", engine.damageBoss(boss, 2, GameEngine.BossHitSource.WEAPON))
+        assertEquals(startHp - 2, boss.hp)
+    }
+
+    @Test
+    fun `ground walking enemy turns around at pit edge instead of falling`() {
+        val engine = createEngine()
+        advanceToPlay(engine, stage = 1)
+        // Clear ground to form a pit at tile x=15
+        for (ty in 13 until com.example.game.model.WORLD_HEIGHT_TILES) {
+            engine.activeArea.grid[15][ty].type = com.example.game.model.TileType.EMPTY
+        }
+        val g = EnemyEntity(
+            id = 9876,
+            type = EnemyType.GOOMBA,
+            x = 14f * com.example.game.model.TILE_SIZE + 2f,
+            y = 13f * com.example.game.model.TILE_SIZE - 15f,
+            vx = 40f,
+            vy = 0f,
+            width = 14f,
+            height = 15f,
+            active = true
+        )
+        engine.activeArea.enemies.clear()
+        engine.activeArea.enemies += g
+
+        repeat(25) { engine.updateWalkingOrShellEnemy(g, 1f / 60f) }
+        assertTrue("Walking Goomba must turn around before falling into pit", g.vx < 0f && g.y < 14f * com.example.game.model.TILE_SIZE)
+    }
+
+    @Test
+    fun `classic 1 to 4 stages have no modern checkpoints tnt bounce pads conveyors or crates`() {
+        for (st in 1..CLASSIC_STAGE_COUNT) {
+            val lvl = com.example.game.levels.LevelDefinitions.buildLevel(st)
+            val area = lvl.mainArea
+            assertTrue("Classic 1-$st must have no bounce pads", area.bouncePads.isEmpty())
+            assertTrue("Classic 1-$st must have no TNT crates", area.tntCrates.isEmpty())
+            assertTrue("Classic 1-$st must have no conveyor zones", area.conveyorZones.isEmpty())
+            assertTrue("Classic 1-$st must have no falling platforms", area.fallingPlatforms.isEmpty())
+            for (x in 0 until area.widthTiles) {
+                for (y in 0 until com.example.game.model.WORLD_HEIGHT_TILES) {
+                    val cell = area.grid[x][y]
+                    assertFalse("Classic 1-$st must have no checkpoints", cell.type == com.example.game.model.TileType.CHECKPOINT_FLAG)
+                    assertFalse("Classic 1-$st must have no weapon crates", cell.content == com.example.game.model.BlockContent.WEAPON_CRATE)
+                    assertFalse("Classic 1-$st must have no ammo crates", cell.content == com.example.game.model.BlockContent.AMMO_CRATE)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `all 24 weapons map to valid CS2 loadout categories and every category is populated`() {
+        val weaponCats = setOf(
+            WeaponLoadoutCategory.RIFLE,
+            WeaponLoadoutCategory.SMG,
+            WeaponLoadoutCategory.HEAVY,
+            WeaponLoadoutCategory.SNIPER,
+            WeaponLoadoutCategory.MELEE,
+            WeaponLoadoutCategory.TACTICAL
+        )
+        assertEquals(24, WeaponType.entries.size)
+        WeaponType.entries.forEach { wt ->
+            val cat = wt.loadoutCategory
+            assertTrue("Weapon $wt must belong to a concrete CS2 category, not $cat", cat in weaponCats)
+        }
+        weaponCats.forEach { cat ->
+            val count = WeaponType.entries.count { it.loadoutCategory == cat }
+            assertTrue("Category $cat must have at least 1 weapon", count >= 1)
+        }
     }
 }
 

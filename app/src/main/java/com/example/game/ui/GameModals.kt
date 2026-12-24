@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Air
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -57,6 +58,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -87,12 +89,15 @@ import com.example.game.model.SavedAppearanceProfile
 import com.example.game.model.ShoeStyle
 import com.example.game.model.StageGradeStats
 import com.example.game.model.WeaponCatalog
+import com.example.game.model.WeaponLoadoutCategory
 import com.example.game.model.WeaponRarity
 import com.example.game.model.WeaponType
+import com.example.game.model.loadoutCategory
 import com.example.game.sprites.PixelArtAssets
 import com.example.ui.theme.LobbyBgDeep
 import com.example.ui.theme.LobbyBorderCrisp
 import com.example.ui.theme.LobbyDockSurface
+import com.example.ui.theme.LobbySurface
 import com.example.ui.theme.LobbySurfaceCard
 import com.example.ui.theme.LobbySurfaceHigh
 import com.example.ui.theme.NesConsoleBezel
@@ -121,58 +126,94 @@ fun WeaponSelectOverlay(
     onSelectWeapon: (WeaponType) -> Unit
 ) {
     val displayLevel = currentLevel.coerceIn(1, MAX_WEAPON_LEVEL)
-    var filterTab by remember { mutableIntStateOf(0) }
-    val filteredWeapons = remember(filterTab, unlockedWeapons) {
-        when (filterTab) {
-            1 -> WeaponType.entries.filter { it.isFreeStarter || it in unlockedWeapons }
-            2 -> WeaponType.entries.filter { it.baseRarity.ordinal >= WeaponRarity.EPIC.ordinal }
-            else -> WeaponType.entries
-        }
+    val weaponCategories = remember {
+        listOf(
+            WeaponLoadoutCategory.RIFLE,
+            WeaponLoadoutCategory.SNIPER,
+            WeaponLoadoutCategory.SMG,
+            WeaponLoadoutCategory.HEAVY,
+            WeaponLoadoutCategory.MELEE,
+            WeaponLoadoutCategory.TACTICAL
+        )
     }
+    // null = SFG2-style big visual category grid (picture of AK-47, picture of Sniper, picture of MP5, etc.)
+    var openedCategory by remember { mutableStateOf<WeaponLoadoutCategory?>(null) }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xE6020617)),
+                .background(Color(0xE0040812)),
             contentAlignment = Alignment.Center
         ) {
             Column(
                 modifier = Modifier
-                    .padding(12.dp)
-                    .widthIn(max = 480.dp)
-                    .heightIn(max = 560.dp)
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .widthIn(max = 520.dp)
+                    .heightIn(max = 490.dp)
                     .clip(RoundedCornerShape(22.dp))
                     .background(
-                        Brush.verticalGradient(listOf(LobbySurfaceCard, LobbyDockSurface))
+                        Brush.verticalGradient(listOf(Color(0xFF162544), Color(0xFF0B1326)))
                     )
-                    .border(1.5.dp, NesGold.copy(alpha = 0.72f), RoundedCornerShape(22.dp))
-                    .padding(14.dp),
+                    .border(
+                        width = 1.4.dp,
+                        brush = Brush.verticalGradient(
+                            listOf(NesCyanDash.copy(alpha = 0.85f), LobbyBorderCrisp, NesGold.copy(alpha = 0.5f))
+                        ),
+                        shape = RoundedCornerShape(22.dp)
+                    )
+                    .padding(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Clean Header
+                // Header with optional Back-to-Categories button
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = stringResource(R.string.weapon_menu_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = NesGold,
-                        fontSize = 14.5.sp
-                    )
+                    val activeCat = openedCategory
+                    if (activeCat != null) {
+                        Row(
+                            modifier = Modifier
+                                .height(48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(LobbySurfaceHigh)
+                                .border(1.dp, Color(activeCat.accentArgb).copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+                                .clickable { openedCategory = null }
+                                .padding(horizontal = 10.dp)
+                                .testTag("weapon_modal_back_categories"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "بازگشت", tint = Color(activeCat.accentArgb), modifier = Modifier.size(16.dp))
+                            Text(
+                                text = activeCat.persianLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = NesTextWhite,
+                                fontSize = 11.5.sp
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = stringResource(R.string.weapon_menu_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = NesGold,
+                            fontSize = 14.sp
+                        )
+                    }
+
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(9.dp))
                                 .background(LobbyBgDeep)
-                                .border(1.dp, NesGold.copy(alpha = 0.5f), RoundedCornerShape(9.dp))
+                                .border(1.dp, NesGold.copy(alpha = 0.55f), RoundedCornerShape(9.dp))
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(Icons.Filled.MonetizationOn, contentDescription = null, tint = NesGold, modifier = Modifier.size(12.dp))
                             Text(
@@ -187,7 +228,7 @@ fun WeaponSelectOverlay(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(9.dp))
                                 .background(LobbyBgDeep)
-                                .border(1.dp, NesCyanDash.copy(alpha = 0.7f), RoundedCornerShape(9.dp))
+                                .border(1.dp, NesCyanDash.copy(alpha = 0.65f), RoundedCornerShape(9.dp))
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
                         ) {
                             Text(
@@ -201,270 +242,310 @@ fun WeaponSelectOverlay(
                     }
                 }
 
-                // Filter Pills
-                SegmentedPillBar(
-                    labels = listOf("همه", "بازشده", "حماسی+"),
-                    selectedIndex = filterTab,
-                    onSelect = { filterTab = it },
-                    accent = NesGold,
-                    tagPrefix = "weapon_modal_filter"
-                )
-
-                // Clean, breathable 2-column grid (Custom Lab Weapons ALWAYS first!)
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(9.dp)
-                ) {
-                    if (customWeapons.isNotEmpty()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "سلاح‌های اختصاصی آزمایشگاه من",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF2DD4BF),
-                                fontSize = 11.5.sp
-                            )
-                            Text(
-                                text = "${customWeapons.size} سلاح",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = NesTextMuted,
-                                fontSize = 9.5.sp
-                            )
-                        }
-                        customWeapons.reversed().chunked(2).forEach { pair ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(9.dp)
+                // Custom Lab Weapons Quick Strip (Always 1-tap away at the top!)
+                if (openedCategory == null && customWeapons.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        customWeapons.reversed().forEach { cw ->
+                            val isActive = equippedLabWeaponId == cw.id
+                            val accent = Color(cw.glowColorArgb)
+                            Column(
+                                modifier = Modifier
+                                    .widthIn(min = 136.dp, max = 168.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (isActive) Color(0xFF0E2A30) else LobbyBgDeep)
+                                    .border(
+                                        width = if (isActive) 1.6.dp else 1.dp,
+                                        color = if (isActive) Color(0xFF2DD4BF) else accent.copy(alpha = 0.65f),
+                                        shape = RoundedCornerShape(12.dp)
+                                    )
+                                    .clickable { onSelectLabWeapon(cw.id) }
+                                    .testTag("weapon_modal_lab_${cw.id}")
                             ) {
-                                pair.forEach { cw ->
-                                    val isActive = equippedLabWeaponId == cw.id
-                                    val accent = Color(cw.glowColorArgb)
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .background(if (isActive) Color(0xFF0E292D) else Color(0xFF111C2D))
-                                            .border(
-                                                width = if (isActive) 2.dp else 1.3.dp,
-                                                color = if (isActive) Color(0xFF2DD4BF) else accent.copy(alpha = 0.72f),
-                                                shape = RoundedCornerShape(16.dp)
-                                            )
-                                            .clickable { onSelectLabWeapon(cw.id) }
-                                            .padding(horizontal = 8.dp, vertical = 8.dp)
-                                            .testTag("weapon_modal_lab_${cw.id}")
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = if (isActive) "فعال" else "آزمایشگاه",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (isActive) Color(0xFF2DD4BF) else accent,
-                                                fontSize = 8.5.sp
-                                            )
-                                            Text(
-                                                text = "قدرت ${cw.powerRating}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = NesGold,
-                                                fontSize = 8.5.sp
-                                            )
-                                        }
-                                        Spacer(modifier = Modifier.height(5.dp))
-                                        LabWeaponPreviewBox(
-                                            weapon = cw,
-                                            height = 46.dp
-                                        )
-                                        Spacer(modifier = Modifier.height(5.dp))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .padding(horizontal = 7.dp, vertical = 5.dp)
+                                ) {
+                                    Box(modifier = Modifier.width(44.dp)) {
+                                        LabWeaponPreviewBox(weapon = cw, height = 30.dp)
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = cw.name,
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.Bold,
-                                            color = NesTextWhite,
-                                            fontSize = 11.sp,
-                                            textAlign = TextAlign.Center,
+                                            color = if (isActive) Color(0xFF5EEAD4) else NesTextWhite,
+                                            fontSize = 9.5.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = if (isActive) "فعال • ${cw.effectiveDamage}" else "آزمایشگاه • ${cw.effectiveDamage}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = accent,
+                                            fontSize = 8.sp,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                                Box(modifier = Modifier.fillMaxWidth().height(2.5.dp).background(accent))
+                            }
+                        }
+                    }
+                }
+
+                val currentCat = openedCategory
+                if (currentCat == null) {
+                    // SFG2-Style Big Visual Weapon Category Cards (Real weapon silhouettes!)
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        weaponCategories.chunked(2).forEach { pair ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                pair.forEach { cat ->
+                                    val catColor = Color(cat.accentArgb)
+                                    val itemsInCat = WeaponType.entries.filter { it.loadoutCategory == cat }
+                                    val unlockedCount = itemsInCat.count { it.isFreeStarter || it in unlockedWeapons }
+
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(
+                                                Brush.verticalGradient(listOf(LobbySurfaceHigh, LobbySurfaceCard, LobbyBgDeep))
+                                            )
+                                            .border(
+                                                width = 1.3.dp,
+                                                brush = Brush.verticalGradient(
+                                                    listOf(catColor.copy(alpha = 0.9f), catColor.copy(alpha = 0.3f))
+                                                ),
+                                                shape = RoundedCornerShape(16.dp)
+                                            )
+                                            .clickable { openedCategory = cat }
+                                            .testTag("weapon_modal_cat_${cat.name.lowercase()}")
+                                    ) {
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(if (isActive) Color(0x332DD4BF) else accent.copy(alpha = 0.18f))
-                                                .padding(vertical = 4.dp),
+                                                .height(72.dp)
+                                                .padding(horizontal = 6.dp, vertical = 5.dp)
+                                                .clip(RoundedCornerShape(11.dp))
+                                                .background(
+                                                    Brush.radialGradient(listOf(catColor.copy(alpha = 0.28f), LobbySurface, LobbyBgDeep))
+                                                )
+                                                .border(1.dp, catColor.copy(alpha = 0.62f), RoundedCornerShape(11.dp)),
                                             contentAlignment = Alignment.Center
                                         ) {
+                                            Image(
+                                                bitmap = PixelArtAssets.weaponFor(cat.iconWeapon, displayLevel).right,
+                                                contentDescription = cat.persianLabel,
+                                                contentScale = ContentScale.Fit,
+                                                filterQuality = FilterQuality.None,
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopStart)
+                                                    .padding(6.dp)
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .background(LobbyBgDeep.copy(alpha = 0.85f))
+                                                    .padding(horizontal = 5.dp, vertical = 1.dp)
+                                            ) {
+                                                Text(
+                                                    text = "$unlockedCount/${itemsInCat.size}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = catColor,
+                                                    fontSize = 8.sp
+                                                )
+                                            }
+                                        }
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 8.dp, vertical = 6.dp)
+                                        ) {
                                             Text(
-                                                text = "دمیج ${cw.effectiveDamage} • ${cw.fireStyle.shortTag}",
+                                                text = cat.persianLabel,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = NesTextWhite,
+                                                fontSize = 11.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = cat.persianSubtitle,
                                                 style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (isActive) Color(0xFF5EEAD4) else accent,
-                                                fontSize = 9.sp,
-                                                maxLines = 1
+                                                color = NesTextMuted,
+                                                fontSize = 7.6.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(3.dp)
+                                                .background(catColor)
+                                        )
                                     }
                                 }
                                 if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
                             }
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "سلاح‌های استاندارد",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = NesGold,
-                            fontSize = 11.sp
-                        )
                     }
-                    filteredWeapons.chunked(2).forEach { pair ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(9.dp)
-                        ) {
-                            pair.forEach { weapon ->
-                                val unlocked = weapon.isFreeStarter || weapon in unlockedWeapons
-                                val accent = Color(weapon.accentArgb)
-                                val rarityColor = Color(weapon.baseRarity.colorArgb)
-                                val spec = WeaponCatalog.specFor(weapon)
-                                val dmg = spec.damageFor(displayLevel, weapon.baseRarity, 0f)
-                                val mag = spec.magCapacityForLevel(displayLevel)
-                                val canBuyGold = !unlocked && goldCoins >= weapon.unlockGoldCost
+                } else {
+                    // SFG2 Drill-Down: Large Clear Weapon Cards for the Chosen Category
+                    val categoryWeapons = remember(currentCat) {
+                        WeaponType.entries.filter { it.loadoutCategory == currentCat }
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        categoryWeapons.chunked(2).forEach { rowItems ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowItems.forEach { weapon ->
+                                    val unlocked = weapon.isFreeStarter || weapon in unlockedWeapons
+                                    val rarityColor = Color(weapon.baseRarity.colorArgb)
+                                    val spec = WeaponCatalog.specFor(weapon)
+                                    val dmg = spec.damageFor(displayLevel, weapon.baseRarity, 0f)
+                                    val canBuyGold = !unlocked && goldCoins >= weapon.unlockGoldCost
 
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(if (unlocked) Color(0xFF0E1526) else Color(0xFF0A0E18))
-                                        .border(
-                                            width = 1.2.dp,
-                                            color = if (unlocked) rarityColor.copy(alpha = 0.55f) else LobbyBorderCrisp,
-                                            shape = RoundedCornerShape(16.dp)
-                                        )
-                                        .clickable(enabled = unlocked) { onSelectWeapon(weapon) }
-                                        .padding(horizontal = 9.dp, vertical = 9.dp)
-                                        .testTag("weapon_card_${weapon.name.lowercase()}")
-                                ) {
-                                    // Top subtle rarity line
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(
+                                                if (unlocked) Brush.verticalGradient(listOf(LobbySurfaceHigh, LobbySurfaceCard))
+                                                else Brush.verticalGradient(listOf(LobbySurface, LobbyBgDeep))
+                                            )
+                                            .border(
+                                                width = 1.2.dp,
+                                                color = if (unlocked) rarityColor.copy(alpha = 0.72f) else LobbyBorderCrisp,
+                                                shape = RoundedCornerShape(14.dp)
+                                            )
+                                            .clickable(enabled = unlocked || canBuyGold) {
+                                                if (unlocked) onSelectWeapon(weapon) else onUnlockWeaponWithGold(weapon)
+                                            }
+                                            .testTag("weapon_card_${weapon.name.lowercase()}")
                                     ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 8.dp, vertical = 8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(7.dp)
-                                                    .clip(CircleShape)
-                                                    .background(if (unlocked) rarityColor else Color(0xFF475569))
-                                            )
+                                                    .fillMaxWidth()
+                                                    .height(56.dp)
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(
+                                                        Brush.radialGradient(
+                                                            listOf(rarityColor.copy(alpha = if (unlocked) 0.24f else 0.08f), LobbySurface, LobbyBgDeep)
+                                                        )
+                                                    )
+                                                    .border(0.8.dp, rarityColor.copy(alpha = if (unlocked) 0.48f else 0.22f), RoundedCornerShape(10.dp)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Image(
+                                                    bitmap = PixelArtAssets.weaponFor(weapon, displayLevel).right,
+                                                    contentDescription = weapon.persianName,
+                                                    contentScale = ContentScale.Fit,
+                                                    filterQuality = FilterQuality.None,
+                                                    alpha = if (unlocked) 1f else 0.40f,
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                                                )
+                                                if (!unlocked) {
+                                                    Icon(
+                                                        Icons.Filled.Lock,
+                                                        contentDescription = "قفل",
+                                                        tint = NesGold,
+                                                        modifier = Modifier
+                                                            .align(Alignment.TopEnd)
+                                                            .padding(4.dp)
+                                                            .size(13.dp)
+                                                    )
+                                                }
+                                            }
                                             Text(
-                                                text = weapon.baseRarity.persianName,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = if (unlocked) rarityColor else NesTextMuted,
-                                                fontSize = 8.sp
+                                                text = weapon.persianName,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = if (unlocked) NesTextWhite else NesTextMuted,
+                                                fontSize = 10.5.sp,
+                                                textAlign = TextAlign.Center,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(7.dp))
+                                                    .background(
+                                                        when {
+                                                            unlocked -> rarityColor.copy(alpha = 0.20f)
+                                                            canBuyGold -> NesGold
+                                                            else -> LobbySurfaceHigh
+                                                        }
+                                                    )
+                                                    .padding(vertical = 3.dp, horizontal = 6.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = if (unlocked) {
+                                                        if (infiniteAmmo) "دمیج $dmg • تجهیز" else "دمیج $dmg • تیر ${weapon.nightmareBaseAmmo}"
+                                                    } else {
+                                                        "خرید ${weapon.unlockGoldCost} طلا"
+                                                    },
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = when {
+                                                        unlocked -> rarityColor
+                                                        canBuyGold -> LobbyBgDeep
+                                                        else -> NesTextMuted
+                                                    },
+                                                    fontSize = 8.5.sp,
+                                                    maxLines = 1
+                                                )
+                                            }
                                         }
-                                        if (!unlocked) {
-                                            Icon(Icons.Filled.Lock, contentDescription = "قفل", tint = NesGold, modifier = Modifier.size(13.dp))
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.height(6.dp))
-
-                                    // Crisp Sprite Pedestal
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(42.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(Color(0xFF172036)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Image(
-                                            bitmap = PixelArtAssets.weaponFor(weapon, displayLevel).right,
-                                            contentDescription = weapon.persianName,
-                                            filterQuality = FilterQuality.None,
-                                            alpha = if (unlocked) 1f else 0.42f,
-                                            modifier = Modifier.size(width = 58.dp, height = 26.dp)
-                                        )
-                                    }
-
-                                    Spacer(modifier = Modifier.height(6.dp))
-
-                                    Text(
-                                        text = weapon.persianName,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (unlocked) NesTextWhite else NesTextMuted,
-                                        fontSize = 11.sp,
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-
-                                    Spacer(modifier = Modifier.height(5.dp))
-
-                                    if (unlocked) {
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(accent.copy(alpha = 0.16f))
-                                                .padding(vertical = 4.dp, horizontal = 6.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = if (infiniteAmmo) "قدرت $dmg  •  خشاب $mag" else "قدرت $dmg  •  ذخیره ${weapon.nightmareBaseAmmo}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = accent,
-                                                fontSize = 8.5.sp,
-                                                maxLines = 1
-                                            )
-                                        }
-                                    } else {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(34.dp)
-                                                .clip(RoundedCornerShape(9.dp))
-                                                .background(if (canBuyGold) NesGold else LobbySurfaceHigh)
-                                                .clickable(enabled = canBuyGold) { onUnlockWeaponWithGold(weapon) }
-                                                .padding(horizontal = 6.dp)
-                                                .testTag("modal_unlock_weapon_${weapon.name.lowercase()}"),
-                                            horizontalArrangement = Arrangement.Center,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(
-                                                Icons.Filled.MonetizationOn,
-                                                contentDescription = null,
-                                                tint = if (canBuyGold) LobbyBgDeep else NesTextMuted,
-                                                modifier = Modifier.size(13.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(3.dp))
-                                            Text(
-                                                text = "${weapon.unlockGoldCost} طلا",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (canBuyGold) LobbyBgDeep else NesTextMuted,
-                                                fontSize = 9.sp
-                                            )
-                                        }
+                                                .height(3.dp)
+                                                .background(if (unlocked) rarityColor else rarityColor.copy(alpha = 0.35f))
+                                        )
                                     }
                                 }
+                                if (rowItems.size == 1) Spacer(modifier = Modifier.weight(1f))
                             }
-                            if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
                         }
                     }
                 }

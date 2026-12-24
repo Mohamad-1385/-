@@ -482,15 +482,27 @@ internal object EnemyAISystem {
     }
 
     private fun updateRangedEnemy(engine: GameEngine, e: EnemyEntity, dt: Float) {
+        val distSigned = engine.mario.x - e.x
+        val dist = abs(distSigned)
+        if (e.state == EnemyState.WALKING && engine.mario.invisibilityTimer <= 0f) {
+            val speed = engine.difficulty.enemySpeedMult
+            if (dist < 62f) {
+                // Keep safe firing range by backing away from player
+                e.vx = (if (distSigned >= 0f) -1f else 1f) * 44f * speed
+            } else if (dist > 145f && dist < 210f) {
+                e.vx = (if (distSigned >= 0f) 1f else -1f) * 28f * speed
+            }
+        }
         engine.updateWalkingOrShellEnemy(e, dt)
         if (e.state != EnemyState.WALKING) return
-        val dist = abs(engine.mario.x - e.x)
-        if (dist > 180f || engine.mario.invisibilityTimer > 0f) return
+        if (dist > 195f || engine.mario.invisibilityTimer > 0f) return
         e.fireTimer -= dt
         if (e.fireTimer <= 0f) {
-            e.fireTimer = (if (e.type == EnemyType.SNIPER_SHYGUY) 2.1f else 2.5f) / engine.difficulty.enemySpeedMult
+            e.fireTimer = (if (e.type == EnemyType.SNIPER_SHYGUY) 1.85f else 2.25f) / engine.difficulty.enemySpeedMult
             val dir = if (engine.mario.x >= e.x) 1f else -1f
             e.facingRight = dir > 0f
+            e.telegraphTimer = 0.25f
+            e.telegraphLabel = "!"
             val projKind = when (e.type) {
                 EnemyType.FIRE_IMP -> BossProjectileKind.DRAGON_FIRE
                 EnemyType.MAGE_ACOLYTE -> BossProjectileKind.DARK_ORB
@@ -589,9 +601,26 @@ internal object EnemyAISystem {
             }
         }
 
+        if (boss.jumpTimer > 0f) boss.jumpTimer = (boss.jumpTimer - dt).coerceAtLeast(0f)
+        // Defensive reaction: jump over or guard incoming player bullet volleys
+        if (!isFlyingBoss && boss.bossGrounded && boss.jumpTimer <= 0f && boss.spawnShieldTimer <= 0f) {
+            val incoming = engine.bullets.any { b ->
+                val dx = (boss.x + boss.width * 0.5f) - b.x
+                ((b.vx > 0f && dx in 16f..68f) || (b.vx < 0f && dx in -68f..-16f)) &&
+                    abs(b.y - (boss.y + boss.height * 0.55f)) < 22f
+            }
+            if (incoming) {
+                boss.vy = -210f
+                boss.bossGrounded = false
+                boss.jumpTimer = 2.4f
+                boss.telegraphTimer = 0.28f
+                boss.telegraphLabel = "جاخالی!"
+            }
+        }
+
         boss.bossAttackTimer -= dt
         if (boss.bossAttackTimer <= 0f) {
-            boss.bossAttackTimer = (1.65f / (1f + boss.bossRageLevel * 0.22f)).coerceAtLeast(0.65f)
+            boss.bossAttackTimer = (1.5f / (1f + boss.bossRageLevel * 0.24f)).coerceAtLeast(0.6f)
             val kind = when (boss.type) {
                 EnemyType.FOREST_GUARDIAN -> BossProjectileKind.LEAF_RAZOR
                 EnemyType.ICE_MONSTER -> BossProjectileKind.ICE_SHARD

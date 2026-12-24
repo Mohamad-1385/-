@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Air
 import androidx.compose.material.icons.filled.Backpack
 import androidx.compose.material.icons.filled.Landscape
@@ -28,6 +30,7 @@ import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -48,10 +51,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -72,8 +79,10 @@ import com.example.game.model.ProgressionSystem
 import com.example.game.model.SkillBranch
 import com.example.game.model.SkillNode
 import com.example.game.model.WeaponCatalog
+import com.example.game.model.WeaponLoadoutCategory
 import com.example.game.model.WeaponRarity
 import com.example.game.model.WeaponType
+import com.example.game.model.loadoutCategory
 import com.example.game.sprites.PixelArtAssets
 import com.example.ui.theme.LobbyBgDeep
 import com.example.ui.theme.LobbyBorderCrisp
@@ -106,17 +115,17 @@ fun LobbyArsenalPage(
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        SolidConsoleCard(backgroundColor = LobbySurface, paddingVertical = 9.dp) {
+        SolidConsoleCard(backgroundColor = LobbySurface, paddingVertical = 7.dp, cornerRadius = 11.dp) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("سطح: ${prog.level}/$MAX_PLAYER_LEVEL", style = MaterialTheme.typography.labelLarge, color = NesCyanDash, fontSize = 10.5.sp)
-                Text("طلا: ${prog.goldCoins}/$MAX_WALLET_GOLD", style = MaterialTheme.typography.labelLarge, color = NesGold, fontSize = 10.5.sp)
-                Text("مهارت: ${prog.skillPoints}", style = MaterialTheme.typography.labelLarge, color = NesPipeGreen, fontSize = 10.5.sp)
-                Text("توکن: ${prog.upgradeTokens}", style = MaterialTheme.typography.labelLarge, color = Color(0xFFA78BFA), fontSize = 10.5.sp)
+                Text("Lv.${prog.level}", style = MaterialTheme.typography.labelLarge, color = NesCyanDash, fontSize = 10.sp)
+                Text("طلا ${prog.goldCoins}", style = MaterialTheme.typography.labelLarge, color = NesGold, fontSize = 10.sp)
+                Text("مهارت ${prog.skillPoints}", style = MaterialTheme.typography.labelLarge, color = NesPipeGreen, fontSize = 10.sp)
+                Text("توکن ${prog.upgradeTokens}", style = MaterialTheme.typography.labelLarge, color = Color(0xFFA78BFA), fontSize = 10.sp)
             }
         }
 
         SegmentedPillBar(
-            labels = listOf("۲۴ سلاح", "درخت مهارت", "۴ عنصر", "کیف آیتم"),
+            labels = listOf("تجهیزات", "مهارت", "عناصر", "کیف"),
             selectedIndex = tabIndex,
             onSelect = { tabIndex = it },
             accent = NesGold,
@@ -146,29 +155,242 @@ private fun ArsenalWeaponsSubTab(
     onUnlockWeaponWithGold: (WeaponType) -> Unit,
     onUpgradeWeapon: (WeaponType) -> Unit
 ) {
-    var filterTab by remember { mutableIntStateOf(0) }
+    val weaponCategories = remember {
+        listOf(
+            WeaponLoadoutCategory.RIFLE,
+            WeaponLoadoutCategory.SNIPER,
+            WeaponLoadoutCategory.SMG,
+            WeaponLoadoutCategory.HEAVY,
+            WeaponLoadoutCategory.MELEE,
+            WeaponLoadoutCategory.TACTICAL
+        )
+    }
+    // null = SFG2-style big visual category hub showing weapon silhouette images!
+    var openedCategory by remember { mutableStateOf<WeaponLoadoutCategory?>(null) }
     var selectedWeapon by remember { mutableStateOf(WeaponType.AK47) }
 
-    val filtered = remember(filterTab, progression.unlockedWeapons) {
-        when (filterTab) {
-            1 -> WeaponType.entries.filter { progression.isWeaponUnlocked(it) }
-            2 -> WeaponType.entries.filter { !progression.isWeaponUnlocked(it) }
-            3 -> WeaponType.entries.filter { it.baseRarity.ordinal >= WeaponRarity.EPIC.ordinal }
-            else -> WeaponType.entries
+    val activeCat = openedCategory
+    if (activeCat == null) {
+        // SFG2-style Visual Category Hub
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "دسته سلاح را انتخاب کن",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = NesTextWhite,
+                fontSize = 13.5.sp
+            )
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(LobbySurfaceHigh)
+                    .border(1.dp, NesCyanDash.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = "آزاد ${progression.unlockedWeapons.size}/${WeaponType.entries.size}",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = NesCyanDash,
+                    fontSize = 9.sp
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(2.dp))
+
+        weaponCategories.chunked(2).forEach { pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                pair.forEach { cat ->
+                    val catColor = Color(cat.accentArgb)
+                    val itemsInCat = WeaponType.entries.filter { it.loadoutCategory == cat }
+                    val unlockedInCat = itemsInCat.count { progression.isWeaponUnlocked(it) }
+                    val ratio = if (itemsInCat.isNotEmpty()) unlockedInCat.toFloat() / itemsInCat.size else 0f
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .shadow(10.dp, RoundedCornerShape(18.dp), ambientColor = catColor.copy(alpha = 0.35f))
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(LobbySurfaceHigh, LobbySurfaceCard, LobbyBgDeep)
+                                )
+                            )
+                            .border(
+                                width = 1.3.dp,
+                                brush = Brush.verticalGradient(
+                                    listOf(catColor.copy(alpha = 0.90f), catColor.copy(alpha = 0.28f))
+                                ),
+                                shape = RoundedCornerShape(18.dp)
+                            )
+                            .clickable {
+                                openedCategory = cat
+                                selectedWeapon = itemsInCat.firstOrNull() ?: WeaponType.AK47
+                            }
+                            .testTag("arsenal_cat_${cat.name.lowercase()}")
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(88.dp)
+                                .padding(horizontal = 6.dp, vertical = 6.dp)
+                                .clip(RoundedCornerShape(13.dp))
+                                .background(
+                                    Brush.radialGradient(
+                                        listOf(catColor.copy(alpha = 0.28f), LobbySurface, LobbyBgDeep)
+                                    )
+                                )
+                                .border(1.1.dp, catColor.copy(alpha = 0.65f), RoundedCornerShape(13.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                bitmap = PixelArtAssets.weaponFor(cat.iconWeapon, 3).right,
+                                contentDescription = cat.persianLabel,
+                                contentScale = ContentScale.Fit,
+                                filterQuality = FilterQuality.None,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(8.dp)
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(LobbyBgDeep.copy(alpha = 0.85f))
+                                    .border(0.8.dp, catColor.copy(alpha = 0.65f), RoundedCornerShape(7.dp))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "$unlockedInCat/${itemsInCat.size}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = catColor,
+                                    fontSize = 8.5.sp
+                                )
+                            }
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                text = cat.persianLabel,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = NesTextWhite,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = cat.persianSubtitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = NesTextMuted,
+                                fontSize = 8.2.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(LobbyBgDeep)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(ratio.coerceIn(0.08f, 1f))
+                                        .fillMaxHeight()
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(catColor)
+                                )
+                            }
+                        }
+                    }
+                }
+                if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+            }
+        }
+        return
+    }
+
+    val filtered = remember(activeCat) { WeaponType.entries.filter { it.loadoutCategory == activeCat } }
+    val activeWeapon = if (selectedWeapon in filtered) selectedWeapon else (filtered.firstOrNull() ?: WeaponType.AK47)
+    val activeCatColor = Color(activeCat.accentArgb)
+
+    // Back to Categories Hub + Quick Icon Switcher Row
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            modifier = Modifier
+                .height(48.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(LobbySurfaceHigh)
+                .border(1.dp, NesCyanDash.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
+                .clickable { openedCategory = null }
+                .padding(horizontal = 10.dp)
+                .testTag("arsenal_back_to_categories"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "دسته‌ها", tint = NesCyanDash, modifier = Modifier.size(16.dp))
+            Text("دسته‌ها", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = NesCyanDash, fontSize = 10.sp)
+        }
+
+        weaponCategories.forEach { cat ->
+            val isCur = cat == activeCat
+            val cColor = Color(cat.accentArgb)
+            Box(
+                modifier = Modifier
+                    .height(48.dp)
+                    .width(56.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (isCur) cColor.copy(alpha = 0.24f) else LobbyBgDeep)
+                    .border(
+                        width = if (isCur) 1.5.dp else 0.8.dp,
+                        color = if (isCur) cColor else LobbyBorderCrisp,
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    .clickable {
+                        openedCategory = cat
+                        selectedWeapon = WeaponType.entries.firstOrNull { it.loadoutCategory == cat } ?: WeaponType.AK47
+                    }
+                    .testTag("arsenal_quick_cat_${cat.name.lowercase()}"),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    bitmap = PixelArtAssets.weaponFor(cat.iconWeapon, 2).right,
+                    contentDescription = cat.persianLabel,
+                    contentScale = ContentScale.Fit,
+                    filterQuality = FilterQuality.None,
+                    alpha = if (isCur) 1f else 0.68f,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 6.dp, vertical = 6.dp)
+                )
+            }
         }
     }
-    val activeWeapon = if (selectedWeapon in filtered) selectedWeapon else (filtered.firstOrNull() ?: WeaponType.AK47)
 
-    // Filter bar
-    SegmentedPillBar(
-        labels = listOf("همه", "بازشده", "قفل", "حماسی+"),
-        selectedIndex = filterTab,
-        onSelect = { filterTab = it },
-        accent = NesCyanDash,
-        tagPrefix = "arsenal_weapon_filter"
-    )
-
-    // Dedicated Selected Weapon Showcase & Upgrade Panel
+    // Sleek Glass-Metal Weapon Inspect Card
     run {
         val unlocked = progression.isWeaponUnlocked(activeWeapon)
         val entry = progression.weaponEntry(activeWeapon)
@@ -190,191 +412,187 @@ private fun ArsenalWeaponsSubTab(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .shadow(12.dp, RoundedCornerShape(18.dp), ambientColor = rarColor.copy(alpha = 0.3f))
                 .clip(RoundedCornerShape(18.dp))
-                .background(LobbySurfaceCard)
-                .border(1.6.dp, if (unlocked) rarColor.copy(alpha = 0.78f) else LobbyBorderCrisp, RoundedCornerShape(18.dp))
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .background(Brush.verticalGradient(listOf(LobbySurfaceHigh, LobbySurfaceCard)))
+                .border(1.3.dp, rarColor.copy(alpha = 0.72f), RoundedCornerShape(18.dp))
         ) {
-            // Top showcase row: Pedestal + Title + Level pips
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(width = 86.dp, height = 56.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(LobbyBgDeep)
-                        .border(1.dp, if (unlocked) rarColor.copy(alpha = 0.5f) else LobbyBorderCrisp, RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Image(
-                        bitmap = PixelArtAssets.weaponFor(activeWeapon, entry.level).right,
-                        contentDescription = activeWeapon.persianName,
-                        filterQuality = FilterQuality.None,
-                        alpha = if (unlocked) 1f else 0.45f,
-                        modifier = Modifier.size(width = 68.dp, height = 30.dp)
-                    )
-                }
+                    Box(
+                        modifier = Modifier
+                            .size(width = 114.dp, height = 66.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(
+                                Brush.radialGradient(
+                                    listOf(rarColor.copy(alpha = if (unlocked) 0.30f else 0.10f), LobbySurface, LobbyBgDeep)
+                                )
+                            )
+                            .border(1.2.dp, rarColor.copy(alpha = 0.78f), RoundedCornerShape(13.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            bitmap = PixelArtAssets.weaponFor(activeWeapon, entry.level).right,
+                            contentDescription = activeWeapon.persianName,
+                            contentScale = ContentScale.Fit,
+                            filterQuality = FilterQuality.None,
+                            alpha = if (unlocked) 1f else 0.42f,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 8.dp, vertical = 8.dp)
+                        )
+                    }
 
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             text = activeWeapon.persianName,
                             style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
                             color = if (unlocked) NesTextWhite else NesTextMuted,
-                            fontSize = 14.sp,
+                            fontSize = 14.5.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(rarColor.copy(alpha = 0.18f))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = entry.rarity.persianName,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = rarColor,
-                                fontSize = 8.5.sp
-                            )
-                        }
-                    }
-
-                    // Level Pips (1..MAX_WEAPON_LEVEL)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(
-                            text = "سطح ${entry.level}/$MAX_WEAPON_LEVEL",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = NesCyanDash,
-                            fontSize = 9.5.sp
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            for (lv in 1..MAX_WEAPON_LEVEL) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(width = 12.dp, height = 5.dp)
-                                        .clip(RoundedCornerShape(3.dp))
-                                        .background(if (lv <= entry.level && unlocked) rarColor else LobbySurfaceHigh)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(rarColor.copy(alpha = 0.20f))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "${entry.rarity.persianName} • Lv.${entry.level}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = rarColor,
+                                    fontSize = 8.5.sp
                                 )
                             }
+                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                for (lv in 1..MAX_WEAPON_LEVEL) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(width = 10.dp, height = 4.dp)
+                                            .clip(RoundedCornerShape(2.dp))
+                                            .background(if (lv <= entry.level && unlocked) rarColor else LobbyBgDeep)
+                                    )
+                                }
+                            }
                         }
+                        Text(
+                            text = if (unlocked) activeWeapon.persianDesc else "شرط: ${activeWeapon.unlockTaskDesc}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (unlocked) NesTextMuted else NesGold,
+                            fontSize = 8.8.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-
-                    Text(
-                        text = if (unlocked) activeWeapon.persianDesc else "شرط بازگشایی: ${activeWeapon.unlockTaskDesc}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (unlocked) NesTextMuted else Color(0xFFFDE68A),
-                        fontSize = 9.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
-            }
 
-            // 3 Clean Stat Bars
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ArsenalStatBar(
-                    label = "آسیب",
-                    valueText = if (unlocked && entry.level < MAX_WEAPON_LEVEL && dmgNext > dmgNow) "$dmgNow → $dmgNext" else "$dmgNow",
-                    ratio = (dmgNow / 14f).coerceIn(0.10f, 1f),
-                    color = NesMarioRed,
-                    modifier = Modifier.weight(1f)
-                )
-                ArsenalStatBar(
-                    label = "خشاب",
-                    valueText = "$magNow",
-                    ratio = (magNow / 90f).coerceIn(0.10f, 1f),
-                    color = NesCyanDash,
-                    modifier = Modifier.weight(1f)
-                )
-                ArsenalStatBar(
-                    label = "سرعت",
-                    valueText = String.format("%.1f/s", ratePerSec),
-                    ratio = (ratePerSec / 10f).coerceIn(0.10f, 1f),
-                    color = NesGold,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            // Single clear primary action button
-            if (unlocked) {
-                Button(
-                    onClick = { onUpgradeWeapon(activeWeapon) },
-                    enabled = canUpgrade,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isMaxed) NesGold else NesPipeGreen,
-                        contentColor = LobbyBgDeep
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("upgrade_weapon_${activeWeapon.name.lowercase()}")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = when {
-                            isMaxed -> "حداکثر سطح و نایابی"
-                            entry.level >= MAX_WEAPON_LEVEL -> "ارتقای نایابی ($cost توکن)"
-                            else -> "ارتقا به سطح $nextLevel ($cost توکن)"
-                        },
-                        style = MaterialTheme.typography.labelLarge,
-                        fontSize = 11.5.sp
+                    ArsenalStatBar(
+                        label = "آسیب",
+                        valueText = if (unlocked && entry.level < MAX_WEAPON_LEVEL && dmgNext > dmgNow) "$dmgNow→$dmgNext" else "$dmgNow",
+                        ratio = (dmgNow / 14f).coerceIn(0.10f, 1f),
+                        color = NesMarioRed,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ArsenalStatBar(
+                        label = "خشاب",
+                        valueText = "$magNow",
+                        ratio = (magNow / 90f).coerceIn(0.10f, 1f),
+                        color = NesCyanDash,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ArsenalStatBar(
+                        label = "سرعت",
+                        valueText = String.format("%.1f/s", ratePerSec),
+                        ratio = (ratePerSec / 10f).coerceIn(0.10f, 1f),
+                        color = NesGold,
+                        modifier = Modifier.weight(1f)
                     )
                 }
-            } else {
-                Button(
-                    onClick = { onUnlockWeaponWithGold(activeWeapon) },
-                    enabled = canBuyGold,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = NesGold,
-                        contentColor = LobbyBgDeep
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("unlock_weapon_${activeWeapon.name.lowercase()}")
-                ) {
-                    Icon(Icons.Filled.MonetizationOn, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "باز کردن با ${activeWeapon.unlockGoldCost} طلا",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontSize = 11.5.sp
-                    )
+
+                if (unlocked) {
+                    Button(
+                        onClick = { onUpgradeWeapon(activeWeapon) },
+                        enabled = canUpgrade,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isMaxed) NesGold else NesPipeGreen,
+                            contentColor = LobbyBgDeep
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("upgrade_weapon_${activeWeapon.name.lowercase()}")
+                    ) {
+                        Text(
+                            text = when {
+                                isMaxed -> "حداکثر سطح و نایابی"
+                                entry.level >= MAX_WEAPON_LEVEL -> "ارتقای نایابی ($cost توکن)"
+                                else -> "ارتقا به سطح $nextLevel ($cost توکن)"
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 11.5.sp
+                        )
+                    }
+                } else {
+                    Button(
+                        onClick = { onUnlockWeaponWithGold(activeWeapon) },
+                        enabled = canBuyGold,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NesGold,
+                            contentColor = LobbyBgDeep
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("unlock_weapon_${activeWeapon.name.lowercase()}")
+                    ) {
+                        Icon(Icons.Filled.MonetizationOn, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "بازگشایی با ${activeWeapon.unlockGoldCost} طلا",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 11.5.sp
+                        )
+                    }
                 }
             }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.5.dp)
+                    .background(Brush.horizontalGradient(listOf(rarColor, activeCatColor)))
+            )
         }
     }
 
-    // Small summary label
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "انتخاب سلاح (${filtered.size})",
-            style = MaterialTheme.typography.labelLarge,
-            color = NesTextWhite,
-            fontSize = 11.sp
-        )
-        Text(
-            text = "آزادشده: ${progression.unlockedWeapons.size}/${WeaponType.entries.size}",
-            style = MaterialTheme.typography.labelSmall,
-            color = NesCyanDash,
-            fontSize = 9.5.sp
-        )
-    }
+    // 2-Column Big Weapon Cards inside Selected Category
+    Text(
+        text = "${activeCat.persianLabel} (${filtered.size})",
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.Bold,
+        color = activeCatColor,
+        fontSize = 11.5.sp,
+        modifier = Modifier.padding(horizontal = 2.dp)
+    )
 
-    // Clean compact 2-column picker grid
     filtered.chunked(2).forEach { pair ->
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -386,64 +604,87 @@ private fun ArsenalWeaponsSubTab(
                 val entry = progression.weaponEntry(wt)
                 val rarColor = Color(entry.rarity.colorArgb)
 
-                Row(
+                Column(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (isSelected) LobbySurfaceHigh else if (unlocked) LobbySurfaceCard else LobbyBgDeep)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            if (isSelected) Brush.verticalGradient(listOf(LobbySurfaceHigh, LobbySurfaceCard))
+                            else Brush.verticalGradient(listOf(LobbySurfaceCard, LobbyBgDeep))
+                        )
                         .border(
-                            width = if (isSelected) 1.8.dp else 1.dp,
-                            color = if (isSelected) rarColor else if (unlocked) LobbyBorderCrisp else Color(0xFF1F2937),
-                            shape = RoundedCornerShape(12.dp)
+                            width = if (isSelected) 1.6.dp else 1.dp,
+                            color = if (isSelected) rarColor else LobbyBorderCrisp,
+                            shape = RoundedCornerShape(14.dp)
                         )
                         .clickable { selectedWeapon = wt }
-                        .padding(horizontal = 9.dp, vertical = 9.dp)
-                        .testTag("weapon_pick_${wt.name.lowercase()}"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        .testTag("weapon_pick_${wt.name.lowercase()}")
                 ) {
-                    Box(
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
-                            .size(width = 44.dp, height = 28.dp)
-                            .clip(RoundedCornerShape(7.dp))
-                            .background(LobbyBgDeep),
-                        contentAlignment = Alignment.Center
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Image(
-                            bitmap = PixelArtAssets.weaponFor(wt, entry.level).right,
-                            contentDescription = wt.persianName,
-                            filterQuality = FilterQuality.None,
-                            alpha = if (unlocked) 1f else 0.4f,
-                            modifier = Modifier.size(width = 36.dp, height = 16.dp)
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(56.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    Brush.radialGradient(
+                                        listOf(rarColor.copy(alpha = if (unlocked) 0.24f else 0.08f), LobbySurface, LobbyBgDeep)
+                                    )
+                                )
+                                .border(0.8.dp, rarColor.copy(alpha = if (unlocked) 0.45f else 0.20f), RoundedCornerShape(10.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                bitmap = PixelArtAssets.weaponFor(wt, entry.level).right,
+                                contentDescription = wt.persianName,
+                                contentScale = ContentScale.Fit,
+                                filterQuality = FilterQuality.None,
+                                alpha = if (unlocked) 1f else 0.40f,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                            )
+                            if (!unlocked) {
+                                Icon(
+                                    Icons.Filled.Lock,
+                                    contentDescription = "قفل",
+                                    tint = NesGold,
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(4.dp)
+                                        .size(13.dp)
+                                )
+                            }
+                        }
                         Text(
                             text = wt.persianName,
                             style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
                             color = if (unlocked) NesTextWhite else NesTextMuted,
                             fontSize = 10.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(if (unlocked) rarColor else Color(0xFF475569))
-                            )
-                            Text(
-                                text = if (unlocked) "Lv.${entry.level}" else "قفل",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (unlocked) rarColor else NesGold,
-                                fontSize = 8.5.sp
-                            )
-                        }
+                        Text(
+                            text = if (unlocked) "Lv.${entry.level} • ${entry.rarity.persianName}" else "${wt.unlockGoldCost} طلا",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (unlocked) rarColor else NesGold,
+                            fontSize = 8.2.sp,
+                            maxLines = 1
+                        )
                     }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .background(if (unlocked) rarColor else rarColor.copy(alpha = 0.32f))
+                    )
                 }
             }
             if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
@@ -668,13 +909,15 @@ private fun LobbyBagSubTab(inventory: Map<ItemType, Int>) {
 @Composable
 fun LobbyCodexPage(seenTutorials: Set<ItemType>) {
     var tab by remember { mutableIntStateOf(0) }
-    var bossOnly by remember { mutableStateOf(false) }
+    var bossFilter by remember { mutableIntStateOf(0) } // 0=all, 1=enemies, 2=bosses
+    var selectedItem by remember { mutableStateOf<ItemType?>(null) }
+    var selectedEnemyName by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         SegmentedPillBar(
             labels = listOf("آیتم‌ها (${EncyclopediaData.itemTutorials.size})", "دشمنان و باس‌ها (${EncyclopediaData.enemyEncyclopedia.size})"),
@@ -685,71 +928,188 @@ fun LobbyCodexPage(seenTutorials: Set<ItemType>) {
         )
 
         if (tab == 1) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(false to "همه دشمنان", true to "فقط باس‌ها").forEach { (isBossFilter, label) ->
-                    val sel = bossOnly == isBossFilter
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(44.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (sel) LobbySurfaceHigh else LobbySurfaceCard)
-                            .border(1.dp, if (sel) NesGold else LobbyBorderCrisp, RoundedCornerShape(10.dp))
-                            .clickable { bossOnly = isBossFilter },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(label, style = MaterialTheme.typography.labelLarge, color = if (sel) NesGold else NesTextMuted, fontSize = 10.5.sp)
+            SegmentedPillBar(
+                labels = listOf("همه", "دشمنان", "باس‌ها"),
+                selectedIndex = bossFilter,
+                onSelect = { bossFilter = it },
+                accent = NesGold,
+                tagPrefix = "codex_enemy_filter"
+            )
+        }
+
+        // Compact Pinned Inspector Bar (shows full details only for tapped entry!)
+        if (tab == 0) {
+            val activeInfo = selectedItem?.let { EncyclopediaData.tutorialFor(it) }
+                ?: EncyclopediaData.itemTutorials.values.firstOrNull()
+            if (activeInfo != null) {
+                val rarCol = Color(activeInfo.rarity.colorArgb)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(LobbySurfaceHigh)
+                        .border(1.2.dp, rarCol.copy(alpha = 0.75f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Image(
+                        bitmap = itemSpriteFor(activeInfo.itemType),
+                        contentDescription = activeInfo.persianName,
+                        filterQuality = FilterQuality.None,
+                        modifier = Modifier.size(30.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                            text = "${activeInfo.persianName} • ${activeInfo.rarity.persianName}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color(activeInfo.accentArgb),
+                            fontSize = 11.sp,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = activeInfo.functionDesc,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = NesTextWhite,
+                            fontSize = 9.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "مدت: ${activeInfo.durationText} • ${activeInfo.strengthsText}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = NesTextMuted,
+                            fontSize = 8.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
+                }
+            }
+        } else {
+            val list = EncyclopediaData.enemyEncyclopedia.filter {
+                when (bossFilter) {
+                    1 -> !it.isBoss
+                    2 -> it.isBoss
+                    else -> true
+                }
+            }
+            val activeEnemy = list.firstOrNull { it.persianName == selectedEnemyName } ?: list.firstOrNull()
+            if (activeEnemy != null) {
+                val col = Color(activeEnemy.accentArgb)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(LobbySurfaceHigh)
+                        .border(1.2.dp, col.copy(alpha = 0.75f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(activeEnemy.persianName, style = MaterialTheme.typography.labelLarge, color = col, fontSize = 11.sp)
+                        Text(
+                            if (activeEnemy.isBoss) "باس • ${activeEnemy.category}" else activeEnemy.category,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = NesGold,
+                            fontSize = 8.5.sp
+                        )
+                    }
+                    Text(activeEnemy.behaviorDesc, style = MaterialTheme.typography.labelSmall, color = NesTextWhite, fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text("نقطه ضعف: ${activeEnemy.weaknessText}", style = MaterialTheme.typography.labelSmall, color = NesCyanDash, fontSize = 8.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
 
+        // Ultra-compact Grid (3-column items, 2-column enemies)
         Column(
-            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             if (tab == 0) {
-                EncyclopediaData.itemTutorials.values.forEach { info ->
-                    val seen = info.itemType in seenTutorials
-                    val rarCol = Color(info.rarity.colorArgb)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(LobbySurfaceCard)
-                            .border(1.dp, rarCol.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
-                            .padding(10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Image(bitmap = itemSpriteFor(info.itemType), contentDescription = info.persianName, filterQuality = FilterQuality.None, modifier = Modifier.size(30.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(info.persianName, style = MaterialTheme.typography.labelLarge, color = Color(info.accentArgb), fontSize = 11.sp)
-                                Text(info.rarity.persianName, style = MaterialTheme.typography.labelSmall, color = rarCol, fontSize = 8.5.sp)
-                                if (seen) Text("✓ دیده‌شده", style = MaterialTheme.typography.labelSmall, color = NesPipeGreen, fontSize = 8.5.sp)
+                EncyclopediaData.itemTutorials.values.toList().chunked(3).forEach { rowItems ->
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        rowItems.forEach { info ->
+                            val seen = info.itemType in seenTutorials
+                            val isSel = selectedItem == info.itemType
+                            val rarCol = Color(info.rarity.colorArgb)
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (isSel) LobbySurfaceHigh else LobbySurfaceCard)
+                                    .border(if (isSel) 1.6.dp else 1.dp, if (isSel) rarCol else rarCol.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                                    .clickable { selectedItem = info.itemType }
+                                    .padding(horizontal = 5.dp, vertical = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Image(
+                                    bitmap = itemSpriteFor(info.itemType),
+                                    contentDescription = info.persianName,
+                                    filterQuality = FilterQuality.None,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                                Text(
+                                    text = info.persianName,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (seen) Color(info.accentArgb) else NesTextWhite,
+                                    fontSize = 8.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center
+                                )
+                                Text(
+                                    text = if (seen) "✓ دیده‌شده" else info.rarity.persianName,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (seen) NesPipeGreen else rarCol,
+                                    fontSize = 7.5.sp,
+                                    maxLines = 1
+                                )
                             }
-                            Text(info.functionDesc, style = MaterialTheme.typography.labelSmall, color = NesTextWhite, fontSize = 9.5.sp)
-                            Text("مدت: ${info.durationText} • قوت: ${info.strengthsText}", style = MaterialTheme.typography.labelSmall, color = NesTextMuted, fontSize = 8.5.sp)
                         }
+                        repeat(3 - rowItems.size) { Spacer(modifier = Modifier.weight(1f)) }
                     }
                 }
             } else {
-                EncyclopediaData.enemyEncyclopedia.filter { !bossOnly || it.isBoss }.forEach { e ->
-                    val col = Color(e.accentArgb)
-                    SolidConsoleCard(borderColor = col.copy(alpha = 0.7f), backgroundColor = LobbySurfaceCard, paddingVertical = 10.dp) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(e.persianName, style = MaterialTheme.typography.labelLarge, color = col, fontSize = 11.5.sp)
-                            Text(if (e.isBoss) "باس • ${e.category}" else e.category, style = MaterialTheme.typography.labelSmall, color = NesGold, fontSize = 9.sp)
+                val filtered = EncyclopediaData.enemyEncyclopedia.filter {
+                    when (bossFilter) {
+                        1 -> !it.isBoss
+                        2 -> it.isBoss
+                        else -> true
+                    }
+                }
+                filtered.chunked(2).forEach { pair ->
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        pair.forEach { e ->
+                            val col = Color(e.accentArgb)
+                            val isSel = selectedEnemyName == e.persianName
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (isSel) LobbySurfaceHigh else LobbySurfaceCard)
+                                    .border(if (isSel) 1.6.dp else 1.dp, col.copy(alpha = if (isSel) 0.9f else 0.45f), RoundedCornerShape(10.dp))
+                                    .clickable { selectedEnemyName = e.persianName }
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text(e.persianName, style = MaterialTheme.typography.labelLarge, color = col, fontSize = 9.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                    if (e.isBoss) {
+                                        Text("باس", style = MaterialTheme.typography.labelSmall, color = NesGold, fontSize = 7.5.sp)
+                                    }
+                                }
+                                Text(e.weaknessText, style = MaterialTheme.typography.labelSmall, color = NesTextMuted, fontSize = 7.8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(e.behaviorDesc, style = MaterialTheme.typography.labelSmall, color = NesTextWhite, fontSize = 9.5.sp)
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text("نقطه ضعف: ${e.weaknessText}", style = MaterialTheme.typography.labelSmall, color = NesCyanDash, fontSize = 9.sp)
+                        if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
         }
     }
 }
@@ -757,6 +1117,7 @@ fun LobbyCodexPage(seenTutorials: Set<ItemType>) {
 @Composable
 fun LobbySettingsPage(
     settings: GameSettings,
+    deviceMaxRefreshHz: Int,
     onUpdateSettings: (GameSettings) -> Unit
 ) {
     Column(
@@ -766,6 +1127,19 @@ fun LobbySettingsPage(
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        SolidConsoleCard {
+            UiModeSelectorSection(
+                selectedMode = settings.uiExperienceMode,
+                onSelectMode = { mode -> onUpdateSettings(settings.copy(uiExperienceMode = mode)) }
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            FpsSelectorSection(
+                selectedFps = settings.fpsTarget,
+                deviceMaxRefreshHz = deviceMaxRefreshHz,
+                onSelectFps = { fps -> onUpdateSettings(settings.copy(fpsTarget = fps)) }
+            )
+        }
+
         SolidConsoleCard {
             Text(stringResource(R.string.options_control_style), style = MaterialTheme.typography.titleMedium, color = NesGold, fontSize = 13.sp)
             Spacer(modifier = Modifier.height(8.dp))
@@ -791,19 +1165,58 @@ fun LobbySettingsPage(
             }
         }
 
-        SolidConsoleCard {
-            Text("گیم‌پلی و جلوه‌ها", style = MaterialTheme.typography.titleMedium, color = NesCyanDash, fontSize = 13.sp)
-            Spacer(modifier = Modifier.height(8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                LobbySwitchRow(stringResource(R.string.options_classic_no_hp), settings.classicNoHpMode, { onUpdateSettings(settings.copy(classicNoHpMode = it)) }, "opt_classic_no_hp")
-                LobbySwitchRow(stringResource(R.string.options_unexpected_events), settings.unexpectedEventsEnabled, { onUpdateSettings(settings.copy(unexpectedEventsEnabled = it)) }, "opt_unexpected_events")
-                LobbySwitchRow(stringResource(R.string.options_double_jump), settings.doubleJumpEnabled, { onUpdateSettings(settings.copy(doubleJumpEnabled = it)) }, "opt_double_jump")
-                LobbySwitchRow(stringResource(R.string.options_magnet), settings.coinMagnetEnabled, { onUpdateSettings(settings.copy(coinMagnetEnabled = it)) }, "opt_magnet")
-                LobbySwitchRow(stringResource(R.string.options_shake), settings.screenShakeEnabled, { onUpdateSettings(settings.copy(screenShakeEnabled = it)) }, "opt_shake")
-                LobbySwitchRow(stringResource(R.string.options_dmg_numbers), settings.damageNumbersEnabled, { onUpdateSettings(settings.copy(damageNumbersEnabled = it)) }, "opt_dmg_numbers")
-                LobbySwitchRow(stringResource(R.string.options_weather), settings.weatherEnabled, { onUpdateSettings(settings.copy(weatherEnabled = it)) }, "opt_weather")
-                LobbySwitchRow(stringResource(R.string.options_companion), settings.aiCompanionEnabled, { onUpdateSettings(settings.copy(aiCompanionEnabled = it)) }, "opt_companion")
-                LobbySwitchRow(stringResource(R.string.options_haptic), settings.hapticEnabled, { onUpdateSettings(settings.copy(hapticEnabled = it)) }, "opt_haptic")
+        SolidConsoleCard(paddingVertical = 8.dp) {
+            Text("گیم‌پلی و جلوه‌ها", style = MaterialTheme.typography.titleMedium, color = NesCyanDash, fontSize = 12.sp)
+            Spacer(modifier = Modifier.height(6.dp))
+            val toggles = listOf(
+                Triple(stringResource(R.string.options_classic_no_hp), settings.classicNoHpMode, "opt_classic_no_hp") to { v: Boolean -> onUpdateSettings(settings.copy(classicNoHpMode = v)) },
+                Triple(stringResource(R.string.options_unexpected_events), settings.unexpectedEventsEnabled, "opt_unexpected_events") to { v: Boolean -> onUpdateSettings(settings.copy(unexpectedEventsEnabled = v)) },
+                Triple(stringResource(R.string.options_double_jump), settings.doubleJumpEnabled, "opt_double_jump") to { v: Boolean -> onUpdateSettings(settings.copy(doubleJumpEnabled = v)) },
+                Triple(stringResource(R.string.options_magnet), settings.coinMagnetEnabled, "opt_magnet") to { v: Boolean -> onUpdateSettings(settings.copy(coinMagnetEnabled = v)) },
+                Triple(stringResource(R.string.options_shake), settings.screenShakeEnabled, "opt_shake") to { v: Boolean -> onUpdateSettings(settings.copy(screenShakeEnabled = v)) },
+                Triple(stringResource(R.string.options_dmg_numbers), settings.damageNumbersEnabled, "opt_dmg_numbers") to { v: Boolean -> onUpdateSettings(settings.copy(damageNumbersEnabled = v)) },
+                Triple(stringResource(R.string.options_weather), settings.weatherEnabled, "opt_weather") to { v: Boolean -> onUpdateSettings(settings.copy(weatherEnabled = v)) },
+                Triple(stringResource(R.string.options_companion), settings.aiCompanionEnabled, "opt_companion") to { v: Boolean -> onUpdateSettings(settings.copy(aiCompanionEnabled = v)) },
+                Triple(stringResource(R.string.options_haptic), settings.hapticEnabled, "opt_haptic") to { v: Boolean -> onUpdateSettings(settings.copy(hapticEnabled = v)) }
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                toggles.chunked(2).forEach { pair ->
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        pair.forEach { (meta, onToggle) ->
+                            val (label, checked, tag) = meta
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (checked) NesPipeGreen.copy(alpha = 0.16f) else LobbyBgDeep)
+                                    .border(1.dp, if (checked) NesPipeGreen.copy(alpha = 0.7f) else LobbyBorderCrisp, RoundedCornerShape(10.dp))
+                                    .clickable { onToggle(!checked) }
+                                    .padding(horizontal = 8.dp)
+                                    .testTag(tag),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (checked) NesTextWhite else NesTextMuted,
+                                    fontSize = 8.8.sp,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .clip(CircleShape)
+                                        .background(if (checked) NesPipeGreen else Color(0xFF475569))
+                                )
+                            }
+                        }
+                        if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
             }
         }
 

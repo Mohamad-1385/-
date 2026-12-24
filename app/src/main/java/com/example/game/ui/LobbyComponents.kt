@@ -87,18 +87,18 @@ enum class LobbyTab(
     val accent: Color,
     val testTag: String
 ) {
-    HOME("خانه", Icons.Filled.Home, Icons.Outlined.Home, Color(0xFF4ADE80), "nav_tab_home"),
-    HEROES("قهرمانان", Icons.Filled.Groups, Icons.Outlined.Groups, Color(0xFFFACC15), "nav_tab_heroes"),
-    WORLDS("مراحل", Icons.Filled.Public, Icons.Outlined.Public, Color(0xFF38BDF8), "nav_tab_worlds"),
-    ARSENAL("تجهیزات", Icons.Filled.Shield, Icons.Outlined.Shield, Color(0xFFFB923C), "nav_tab_arsenal"),
+    HOME("خانه", Icons.Filled.Home, Icons.Outlined.Home, Color(0xFF22C55E), "nav_tab_home"),
+    ARSENAL("اسلحه‌خانه", Icons.Filled.Shield, Icons.Outlined.Shield, Color(0xFFFFC938), "nav_tab_arsenal"),
+    HEROES("قهرمانان", Icons.Filled.Groups, Icons.Outlined.Groups, Color(0xFF38BDF8), "nav_tab_heroes"),
     LAB("آزمایشگاه", Icons.Filled.Science, Icons.Outlined.Science, Color(0xFF2DD4BF), "nav_tab_lab"),
-    CODEX("دانشنامه", Icons.Filled.MenuBook, Icons.Outlined.MenuBook, Color(0xFFA78BFA), "nav_tab_codex")
+    WORLDS("مراحل", Icons.Filled.Public, Icons.Outlined.Public, Color(0xFFF472B6), "nav_tab_worlds")
 }
 
 sealed interface LobbyRoute {
     data class Tab(val tab: LobbyTab) : LobbyRoute
     data object Settings : LobbyRoute
     data object CharacterStudio : LobbyRoute
+    data object Codex : LobbyRoute
 }
 
 @Composable
@@ -111,19 +111,38 @@ fun SolidConsoleCard(
     paddingVertical: Dp = 12.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Column(
+    // Modern Classic Arcade Card: rounded glossy royal-indigo panel with subtle tactile 3D bottom lip
+    Box(
         modifier = modifier
-            .shadow(8.dp, RoundedCornerShape(cornerRadius))
+            .shadow(10.dp, RoundedCornerShape(cornerRadius), ambientColor = Color.Black.copy(alpha = 0.35f))
             .clip(RoundedCornerShape(cornerRadius))
-            .background(
-                Brush.verticalGradient(
-                    listOf(backgroundColor.copy(alpha = 0.98f), LobbySurface.copy(alpha = 0.98f))
+            .background(LobbyBgDeep.copy(alpha = 0.90f))
+            .padding(bottom = 3.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape((cornerRadius - 2.dp).coerceAtLeast(10.dp)))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(backgroundColor.copy(alpha = 0.97f), LobbySurface.copy(alpha = 0.98f))
+                    )
                 )
-            )
-            .border(1.2.dp, borderColor, RoundedCornerShape(cornerRadius))
-            .padding(horizontal = paddingHorizontal, vertical = paddingVertical),
-        content = content
-    )
+                .border(
+                    width = 1.25.dp,
+                    brush = Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.24f),
+                            borderColor.copy(alpha = 0.88f),
+                            borderColor.copy(alpha = 0.55f)
+                        )
+                    ),
+                    shape = RoundedCornerShape((cornerRadius - 2.dp).coerceAtLeast(10.dp))
+                )
+                .padding(horizontal = paddingHorizontal, vertical = paddingVertical),
+            content = content
+        )
+    }
 }
 
 @Composable
@@ -133,21 +152,22 @@ fun TactileArcadeButton(
     modifier: Modifier = Modifier,
     topColor: Color = NesPipeGreen,
     bevelColor: Color = LobbyGreenBevel,
-    contentColor: Color = NesTextWhite,
+    contentColor: Color = LobbyBgDeep,
     icon: ImageVector? = null,
     subtitle: String? = null,
-    height: Dp = 54.dp,
+    height: Dp = 58.dp,
     enabled: Boolean = true
 ) {
     val activeTop = if (enabled) topColor else LobbySurfaceHigh
     val activeBevel = if (enabled) bevelColor else LobbySurface
     val activeText = if (enabled) contentColor else NesTextMuted
+    val gradEnd = if (enabled && topColor == NesPipeGreen) Color(0xFF00D4AA) else activeTop.copy(alpha = 0.88f)
 
     Box(
         modifier = modifier
             .height(height)
-            .shadow(if (enabled) 10.dp else 0.dp, RoundedCornerShape(16.dp))
-            .clip(RoundedCornerShape(16.dp))
+            .shadow(if (enabled) 16.dp else 0.dp, RoundedCornerShape(18.dp), ambientColor = activeTop.copy(alpha = 0.55f), spotColor = activeTop.copy(alpha = 0.55f))
+            .clip(RoundedCornerShape(18.dp))
             .background(activeBevel)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(bottom = 4.dp)
@@ -156,33 +176,47 @@ fun TactileArcadeButton(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(15.dp))
                 .background(
-                    Brush.verticalGradient(
-                        listOf(activeTop.copy(alpha = 0.96f), activeTop)
+                    Brush.horizontalGradient(
+                        listOf(activeTop, gradEnd)
                     )
                 )
-                .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(14.dp))
-                .padding(horizontal = 14.dp),
+                .border(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.08f))
+                    ),
+                    shape = RoundedCornerShape(15.dp)
+                )
+                .padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = activeText,
-                    modifier = Modifier.size(22.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(activeText.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = activeText,
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = text,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.ExtraBold,
                     color = activeText,
-                    fontSize = 14.sp,
+                    fontSize = 15.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -190,8 +224,9 @@ fun TactileArcadeButton(
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.labelSmall,
-                        color = activeText.copy(alpha = 0.90f),
-                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = activeText.copy(alpha = 0.80f),
+                        fontSize = 9.2.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -214,8 +249,12 @@ fun SegmentedPillBar(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(LobbyDockSurface)
-            .border(1.dp, LobbyBorderCrisp, RoundedCornerShape(16.dp))
+            .background(LobbyDockSurface.copy(alpha = 0.92f))
+            .border(
+                1.dp,
+                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.14f), LobbyBorderCrisp)),
+                RoundedCornerShape(16.dp)
+            )
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -224,25 +263,25 @@ fun SegmentedPillBar(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp)
+                    .height(44.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(
-                        if (selected) Brush.horizontalGradient(listOf(accent, accent.copy(alpha = 0.85f)))
+                        if (selected) Brush.horizontalGradient(listOf(accent, accent.copy(alpha = 0.80f)))
                         else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
                     )
                     .clickable { onSelect(index) }
-                    .padding(horizontal = 6.dp)
                     .testTag("${tagPrefix}_$index"),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
                     color = if (selected) LobbyBgDeep else NesTextMuted,
-                    fontSize = 10.sp,
+                    fontSize = 9.8.sp,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 4.dp)
                 )
             }
         }
@@ -256,92 +295,104 @@ fun LobbyTopHeader(
     showBackButton: Boolean = false,
     onBack: () -> Unit = {},
     onToggleMute: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onOpenCodex: () -> Unit = {},
+    isCodexActive: Boolean = false
 ) {
     val isMuted = !hud.settings.musicEnabled && !hud.settings.sfxEnabled
     val needXp = hud.progression.xpForNextLevel().coerceAtLeast(1)
     val xpRatio = (hud.progression.xp.toFloat() / needXp.toFloat()).coerceIn(0f, 1f)
 
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                Brush.verticalGradient(listOf(LobbyDockSurface, LobbyNavBg))
-            )
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(horizontal = 12.dp, vertical = 9.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (showBackButton) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(LobbySurfaceCard)
-                        .border(1.dp, LobbyBorderCrisp, RoundedCornerShape(14.dp))
-                        .testTag("lobby_back_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "بازگشت",
-                        tint = NesTextWhite
-                    )
-                }
-                Text(
-                    text = titleOverride ?: stringResource(R.string.title_main),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = NesGold,
-                    fontSize = 15.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                Brush.verticalGradient(
+                    listOf(Color(0xE6050912), Color(0xCC0A1224))
                 )
-            }
-        } else {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(9.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(13.dp))
-                        .background(
-                            Brush.verticalGradient(listOf(NesGold, Color(0xFFD97706)))
-                        )
-                        .border(1.5.dp, Color(0xFFFEF08A), RoundedCornerShape(13.dp)),
-                    contentAlignment = Alignment.Center
+            )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (showBackButton) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Text(
-                        text = "${hud.progression.level}",
-                        fontFamily = PixelFontFamily,
-                        color = LobbyBgDeep,
-                        fontSize = 13.sp
-                    )
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(
-                        text = titleOverride ?: hud.progression.activeTitle,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = NesTextWhite,
-                        fontSize = 11.5.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.testTag("lobby_back_button")
                     ) {
                         Box(
                             modifier = Modifier
-                                .width(56.dp)
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(LobbySurfaceCard)
+                                .border(1.dp, NesCyanDash.copy(alpha = 0.55f), RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "بازگشت",
+                                tint = NesTextWhite,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = titleOverride ?: stringResource(R.string.title_main),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = NesTextWhite,
+                        fontSize = 15.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .shadow(8.dp, RoundedCornerShape(12.dp), ambientColor = NesGold.copy(alpha = 0.5f))
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                Brush.linearGradient(listOf(Color(0xFFFFE066), NesGold, Color(0xFFE07A00)))
+                            )
+                            .border(1.2.dp, Color(0xFFFFF3C4), RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "${hud.progression.level}",
+                            fontFamily = PixelFontFamily,
+                            color = LobbyBgDeep,
+                            fontSize = 13.sp
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = titleOverride ?: hud.progression.activeTitle,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = NesTextWhite,
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(72.dp)
                                 .height(5.dp)
                                 .clip(RoundedCornerShape(3.dp))
                                 .background(LobbySurfaceHigh)
@@ -351,88 +402,125 @@ fun LobbyTopHeader(
                                     .fillMaxWidth(xpRatio)
                                     .fillMaxHeight()
                                     .clip(RoundedCornerShape(3.dp))
-                                    .background(NesCyanDash)
+                                    .background(Brush.horizontalGradient(listOf(NesCyanDash, NesPipeGreen)))
                             )
                         }
-                        Text(
-                            text = "توکن ${hud.progression.upgradeTokens}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = NesCyanDash,
-                            fontSize = 9.sp
+                    }
+                }
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Brush.horizontalGradient(listOf(Color(0xFF1F2B44), Color(0xFF121B30))))
+                        .border(1.dp, NesGold.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 9.dp, vertical = 7.dp)
+                        .testTag("wallet_gold_pill"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.MonetizationOn,
+                        contentDescription = "طلا",
+                        tint = NesGold,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "${hud.progression.goldCoins}",
+                        fontFamily = PixelFontFamily,
+                        color = NesGold,
+                        fontSize = 10.sp
+                    )
+                }
+
+                IconButton(
+                    onClick = onOpenCodex,
+                    modifier = Modifier.testTag("nav_tab_codex")
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (isCodexActive) NesCyanDash.copy(alpha = 0.22f) else LobbySurfaceCard)
+                            .border(
+                                1.dp,
+                                if (isCodexActive) NesCyanDash else LobbyBorderCrisp,
+                                RoundedCornerShape(12.dp)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isCodexActive) Icons.Filled.MenuBook else Icons.Outlined.MenuBook,
+                            contentDescription = "دانشنامه",
+                            tint = if (isCodexActive) NesCyanDash else NesTextWhite,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                IconButton(
+                    onClick = onToggleMute,
+                    modifier = Modifier.testTag("btn_sound")
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(LobbySurfaceCard)
+                            .border(1.dp, LobbyBorderCrisp, RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                            contentDescription = stringResource(R.string.cd_btn_sound),
+                            tint = if (isMuted) NesTextMuted else NesGold,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                IconButton(
+                    onClick = onOpenSettings,
+                    modifier = Modifier.testTag("btn_settings")
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(LobbySurfaceCard)
+                            .border(1.dp, LobbyBorderCrisp, RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Settings,
+                            contentDescription = stringResource(R.string.cd_btn_settings),
+                            tint = NesCyanDash,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
             }
         }
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Capped Gold Wallet Pill
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(LobbySurfaceCard)
-                    .border(1.dp, NesGold.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
-                    .testTag("wallet_gold_pill"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.MonetizationOn,
-                    contentDescription = "طلا",
-                    tint = NesGold,
-                    modifier = Modifier.size(16.dp)
-                )
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = "${hud.progression.goldCoins}/$MAX_WALLET_GOLD",
-                        fontFamily = PixelFontFamily,
-                        color = NesGold,
-                        fontSize = 9.sp
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color.Transparent,
+                            NesCyanDash.copy(alpha = 0.45f),
+                            NesGold.copy(alpha = 0.35f),
+                            Color.Transparent
+                        )
                     )
-                    Text(
-                        text = "رکورد ${hud.topScore}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = NesTextMuted,
-                        fontSize = 7.5.sp
-                    )
-                }
-            }
-
-            IconButton(
-                onClick = onToggleMute,
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(LobbySurfaceCard)
-                    .border(1.dp, LobbyBorderCrisp, RoundedCornerShape(14.dp))
-                    .testTag("btn_sound")
-            ) {
-                Icon(
-                    imageVector = if (isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                    contentDescription = stringResource(R.string.cd_btn_sound),
-                    tint = if (isMuted) NesTextMuted else NesGold
                 )
-            }
-            IconButton(
-                onClick = onOpenSettings,
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(LobbySurfaceCard)
-                    .border(1.dp, LobbyBorderCrisp, RoundedCornerShape(14.dp))
-                    .testTag("btn_settings")
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Settings,
-                    contentDescription = stringResource(R.string.cd_btn_settings),
-                    tint = NesCyanDash
-                )
-            }
-        }
+        )
     }
 }
 
@@ -441,80 +529,81 @@ fun LobbyBottomNavBar(
     currentTab: LobbyTab?,
     onSelectTab: (LobbyTab) -> Unit
 ) {
+    // Modern Floating Glass Capsule Dock
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(LobbyBgDeep)
+            .background(
+                Brush.verticalGradient(listOf(Color.Transparent, LobbyBgDeep.copy(alpha = 0.92f), LobbyBgDeep))
+            )
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
-        // Floating Ultra-Modern Capsule Dock
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(14.dp, RoundedCornerShape(24.dp))
-                .clip(RoundedCornerShape(24.dp))
+                .shadow(18.dp, RoundedCornerShape(26.dp), ambientColor = NesCyanDash.copy(alpha = 0.25f))
+                .clip(RoundedCornerShape(26.dp))
                 .background(
-                    Brush.verticalGradient(listOf(LobbyDockPill, LobbyDockSurface))
+                    Brush.verticalGradient(listOf(Color(0xF0172544), Color(0xF50B1326)))
                 )
                 .border(
                     width = 1.2.dp,
                     brush = Brush.horizontalGradient(
                         listOf(
                             LobbyBorderCrisp,
-                            NesCyanDash.copy(alpha = 0.55f),
-                            NesGold.copy(alpha = 0.45f),
+                            NesCyanDash.copy(alpha = 0.65f),
+                            NesGold.copy(alpha = 0.50f),
                             LobbyBorderCrisp
                         )
                     ),
-                    shape = RoundedCornerShape(24.dp)
+                    shape = RoundedCornerShape(26.dp)
                 )
-                .padding(horizontal = 6.dp, vertical = 6.dp),
+                .padding(horizontal = 6.dp, vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             LobbyTab.entries.forEach { tab ->
                 val selected = currentTab == tab
                 val tint by animateColorAsState(
-                    targetValue = if (selected) tab.accent else NesTextMuted,
+                    targetValue = if (selected) LobbyBgDeep else NesTextMuted,
                     animationSpec = tween(180),
                     label = "dock_tint_${tab.name}"
                 )
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+                Box(
                     modifier = Modifier
                         .weight(1f)
                         .height(54.dp)
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(20.dp))
                         .background(
-                            if (selected) tab.accent.copy(alpha = 0.16f) else Color.Transparent
-                        )
-                        .border(
-                            width = if (selected) 1.dp else 0.dp,
-                            color = if (selected) tab.accent.copy(alpha = 0.65f) else Color.Transparent,
-                            shape = RoundedCornerShape(18.dp)
+                            if (selected) Brush.verticalGradient(listOf(tab.accent, tab.accent.copy(alpha = 0.80f)))
+                            else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
                         )
                         .clickable { onSelectTab(tab) }
-                        .padding(vertical = 4.dp)
-                        .testTag(tab.testTag)
+                        .testTag(tab.testTag),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                        contentDescription = tab.persianLabel,
-                        tint = tint,
-                        modifier = Modifier.size(21.dp)
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = tab.persianLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        color = tint,
-                        fontSize = 8.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                            contentDescription = tab.persianLabel,
+                            tint = tint,
+                            modifier = Modifier.size(21.dp)
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = tab.persianLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                            color = tint,
+                            fontSize = 8.2.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
@@ -536,50 +625,52 @@ fun LobbySideNavRail(
     ) {
         Column(
             modifier = Modifier
-                .width(86.dp)
+                .width(84.dp)
                 .fillMaxHeight()
-                .shadow(12.dp, RoundedCornerShape(22.dp))
-                .clip(RoundedCornerShape(22.dp))
-                .background(Brush.verticalGradient(listOf(LobbyDockPill, LobbyDockSurface)))
-                .border(1.dp, LobbyBorderCrisp, RoundedCornerShape(22.dp))
+                .shadow(14.dp, RoundedCornerShape(24.dp), ambientColor = NesCyanDash.copy(alpha = 0.25f))
+                .clip(RoundedCornerShape(24.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xF0172544), Color(0xF50B1326))))
+                .border(1.1.dp, LobbyBorderCrisp, RoundedCornerShape(24.dp))
                 .padding(horizontal = 6.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             LobbyTab.entries.forEach { tab ->
                 val selected = currentTab == tab
-                val tint = if (selected) tab.accent else NesTextMuted
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+                val tint = if (selected) LobbyBgDeep else NesTextMuted
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(if (selected) tab.accent.copy(alpha = 0.16f) else Color.Transparent)
-                        .border(
-                            width = if (selected) 1.dp else 0.dp,
-                            color = if (selected) tab.accent.copy(alpha = 0.65f) else Color.Transparent,
-                            shape = RoundedCornerShape(16.dp)
+                        .background(
+                            if (selected) Brush.verticalGradient(listOf(tab.accent, tab.accent.copy(alpha = 0.80f)))
+                            else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
                         )
                         .clickable { onSelectTab(tab) }
-                        .testTag(tab.testTag)
+                        .testTag(tab.testTag),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                        contentDescription = tab.persianLabel,
-                        tint = tint,
-                        modifier = Modifier.size(21.dp)
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = tab.persianLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        color = tint,
-                        fontSize = 9.sp,
-                        maxLines = 1
-                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                            contentDescription = tab.persianLabel,
+                            tint = tint,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = tab.persianLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                            color = tint,
+                            fontSize = 8.2.sp,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }

@@ -1,11 +1,18 @@
 package com.example.game.ui
 
+import android.app.Activity
+import android.hardware.display.DisplayManager
+import android.os.Build
+import android.view.Display
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,6 +22,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -82,7 +90,9 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -99,10 +109,12 @@ import com.example.R
 import com.example.game.levels.LevelDefinitions
 import com.example.game.model.ControlStyle
 import com.example.game.model.DifficultyLevel
+import com.example.game.model.FpsTarget
 import com.example.game.model.GameMode
 import com.example.game.model.GamePhase
 import com.example.game.model.GameSettings
 import com.example.game.model.HudSnapshot
+import com.example.game.model.UiExperienceMode
 import com.example.game.model.MAX_WEAPON_LEVEL
 import com.example.game.model.MagicType
 import com.example.game.model.TOTAL_STORY_STAGES
@@ -139,13 +151,63 @@ import kotlinx.coroutines.isActive
 @Composable
 fun GameScreen(viewModel: GameViewModel) {
     val hud by viewModel.hud.collectAsStateWithLifecycle()
+    val needsInitialUiChoice by viewModel.needsInitialUiChoice.collectAsStateWithLifecycle()
+    val deviceMaxRefreshHz by viewModel.deviceMaxRefreshHz.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     val focusRequester = remember { FocusRequester() }
+    val context = LocalContext.current
+    val view = LocalView.current
     var lobbyRoute by remember { mutableStateOf<LobbyRoute>(LobbyRoute.Tab(LobbyTab.HOME)) }
     var lastLobbyTab by remember { mutableStateOf(LobbyTab.HOME) }
     var showSettingsModal by remember { mutableStateOf(false) }
     var showElementDialog by remember { mutableStateOf(false) }
     var showBagDialog by remember { mutableStateOf(false) }
+
+    // Detect device max refresh rate and apply user-selected FPS / refresh rate to the window
+    LaunchedEffect(hud.settings.fpsTarget, view) {
+        val displayManager = context.getSystemService(DisplayManager::class.java)
+        val display = displayManager?.getDisplay(Display.DEFAULT_DISPLAY) ?: view.display
+        val modes = display?.supportedModes
+        val maxHz = modes?.maxOfOrNull { it.refreshRate }?.let { kotlin.math.round(it).toInt() }
+            ?: display?.refreshRate?.let { kotlin.math.round(it).toInt() }
+            ?: 60
+        viewModel.setDeviceMaxRefreshHz(maxHz)
+
+        val window = (context as? Activity)?.window
+        if (window != null) {
+            val desiredHz = when (hud.settings.fpsTarget) {
+                FpsTarget.DEVICE_MAX -> maxHz.toFloat()
+                else -> hud.settings.fpsTarget.targetFps.toFloat().coerceAtMost(maxHz.toFloat())
+            }
+            val lp = window.attributes
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && modes != null && modes.isNotEmpty()) {
+                val curMode = display.mode
+                val sameResModes = modes.filter {
+                    it.physicalWidth == curMode.physicalWidth && it.physicalHeight == curMode.physicalHeight
+                }.ifEmpty { modes.toList() }
+                val bestMode = sameResModes.minByOrNull { kotlin.math.abs(it.refreshRate - desiredHz) }
+                if (bestMode != null) {
+                    lp.preferredDisplayModeId = bestMode.modeId
+                }
+            }
+            lp.preferredRefreshRate = desiredHz
+            window.attributes = lp
+        }
+    }
+
+    // Immersive sticky fullscreen bars when playing in Modern Fullscreen mode
+    val immersiveActive = hud.settings.uiExperienceMode == UiExperienceMode.MODERN_FULLSCREEN &&
+        hud.phase != GamePhase.TITLE && !needsInitialUiChoice
+    LaunchedEffect(immersiveActive, view) {
+        val window = (context as? Activity)?.window ?: return@LaunchedEffect
+        val controller = WindowCompat.getInsetsController(window, view)
+        if (immersiveActive) {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
 
     LaunchedEffect(hud.phase) {
         if (hud.phase != GamePhase.TITLE) {
@@ -189,7 +251,7 @@ fun GameScreen(viewModel: GameViewModel) {
             showSettingsModal -> showSettingsModal = false
             hud.phase == GamePhase.TITLE -> {
                 lobbyRoute = when (lobbyRoute) {
-                    LobbyRoute.Settings, LobbyRoute.CharacterStudio -> LobbyRoute.Tab(lastLobbyTab)
+                    LobbyRoute.Settings, LobbyRoute.CharacterStudio, LobbyRoute.Codex -> LobbyRoute.Tab(lastLobbyTab)
                     is LobbyRoute.Tab -> LobbyRoute.Tab(LobbyTab.HOME)
                 }
             }
@@ -305,6 +367,8 @@ fun GameScreen(viewModel: GameViewModel) {
             val isLandscape = maxWidth > maxHeight
             val isMuted = !hud.settings.musicEnabled && !hud.settings.sfxEnabled
 
+            val isModernFullscreen = hud.settings.uiExperienceMode == UiExperienceMode.MODERN_FULLSCREEN
+
             if (hud.phase == GamePhase.TITLE) {
                 GameLobbyShell(
                     hud = hud,
@@ -322,12 +386,120 @@ fun GameScreen(viewModel: GameViewModel) {
                     },
                     onBack = {
                         lobbyRoute = when (lobbyRoute) {
-                            LobbyRoute.Settings, LobbyRoute.CharacterStudio -> LobbyRoute.Tab(lastLobbyTab)
+                            LobbyRoute.Settings, LobbyRoute.CharacterStudio, LobbyRoute.Codex -> LobbyRoute.Tab(lastLobbyTab)
                             is LobbyRoute.Tab -> LobbyRoute.Tab(LobbyTab.HOME)
                         }
                     },
                     onOpenBagDialog = { showBagDialog = true }
                 )
+            } else if (isModernFullscreen) {
+                // MODERN FULLSCREEN NATIVE-MOBILE MODE (Portrait & Landscape edge-to-edge)
+                Box(modifier = Modifier.fillMaxSize().background(NesBlack)) {
+                    GameViewportContainer(
+                        viewModel = viewModel,
+                        hud = hud,
+                        isLandscape = isLandscape,
+                        isModernFullscreen = true,
+                        onOpenSettings = { showSettingsModal = true },
+                        onOpenElements = { showElementDialog = true },
+                        onOpenBag = { showBagDialog = true },
+                        modifier = Modifier.fillMaxSize()
+                    )
+
+                    ModernFullscreenTopBar(
+                        hud = hud,
+                        deviceMaxRefreshHz = deviceMaxRefreshHz,
+                        isMuted = isMuted,
+                        onOpenBag = { showBagDialog = true },
+                        onToggleMute = viewModel::toggleQuickMute,
+                        onOpenSettings = { showSettingsModal = true },
+                        onTogglePause = viewModel::togglePause,
+                        modifier = Modifier.align(Alignment.TopCenter)
+                    )
+
+                    if (hud.phase == GamePhase.PLAYING || hud.phase == GamePhase.PIPE_TRANSITION) {
+                        val modernPadSize = if (isLandscape) 136.dp else 118.dp
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .windowInsetsPadding(WindowInsets.navigationBars)
+                                .windowInsetsPadding(WindowInsets.displayCutout)
+                                .padding(horizontal = if (isLandscape) 20.dp else 10.dp, vertical = if (isLandscape) 12.dp else 14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            MovementPadSwitcher(
+                                style = hud.settings.controlStyle,
+                                hapticEnabled = hud.settings.hapticEnabled,
+                                translucent = true,
+                                padSize = modernPadSize,
+                                onDirectionChanged = viewModel::setTouchDirection
+                            )
+                            Column(
+                                horizontalAlignment = Alignment.End,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (hud.phase == GamePhase.PLAYING) {
+                                    @OptIn(ExperimentalLayoutApi::class)
+                                    FlowRow(
+                                        modifier = Modifier.widthIn(max = if (isLandscape) 420.dp else 196.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        QuickSecondaryPowerButton(
+                                            powerName = hud.activeSecondaryPower.persianName,
+                                            accentArgb = hud.activeSecondaryPower.colorArgb,
+                                            onTrigger = viewModel::triggerSecondaryHeroPower,
+                                            translucent = true
+                                        )
+                                        if (hud.ultimateRatio >= 0.1f || hud.primaryElement != null) {
+                                            QuickUltimateButton(
+                                                ultimateRatio = hud.ultimateRatio,
+                                                onTriggerUltimate = viewModel::triggerUltimate,
+                                                translucent = true
+                                            )
+                                        }
+                                        if (hud.hasAk47 && !hud.infiniteAmmo && hud.akAmmo < hud.akMaxAmmo) {
+                                            QuickReloadButton(
+                                                onReload = viewModel::triggerManualReload,
+                                                translucent = true
+                                            )
+                                        }
+                                        if (hud.hasAk47 && (hud.unlockedWeaponCount > 1 || hud.secondaryWeaponType != null)) {
+                                            QuickWeaponSwapButton(
+                                                weaponType = hud.weaponType,
+                                                secondaryWeaponType = hud.secondaryWeaponType,
+                                                akLevel = hud.akLevel,
+                                                onSwapWeapon = viewModel::cycleWeapon,
+                                                translucent = true
+                                            )
+                                        }
+                                    }
+                                }
+                                ActionClusterSwitcher(
+                                    controlStyle = hud.settings.controlStyle,
+                                    hasAk47 = hud.hasAk47,
+                                    weaponType = hud.weaponType,
+                                    akLevel = hud.akLevel,
+                                    akAmmo = hud.akAmmo,
+                                    akMaxAmmo = hud.akMaxAmmo,
+                                    infiniteAmmo = hud.infiniteAmmo,
+                                    akReloadProgress = hud.akReloadProgress,
+                                    magicType = hud.magicType,
+                                    magicReadyRatio = hud.magicReadyRatio,
+                                    hasSword = hud.hasSword,
+                                    swordReadyRatio = hud.swordReadyRatio,
+                                    dashReadyRatio = hud.dashReadyRatio,
+                                    hapticEnabled = hud.settings.hapticEnabled,
+                                    onActionChanged = { f, j, d, mg, sw -> viewModel.setTouchActions(f, j, d, mg, sw) },
+                                    translucent = true,
+                                    compact = !isLandscape
+                                )
+                            }
+                        }
+                    }
+                }
             } else if (isLandscape) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     GameViewportContainer(
@@ -733,6 +905,7 @@ fun GameScreen(viewModel: GameViewModel) {
             if (showSettingsModal) {
                 OptionsDialogOverlay(
                     settings = hud.settings,
+                    deviceMaxRefreshHz = deviceMaxRefreshHz,
                     onUpdateSettings = viewModel::updateSettings,
                     onClose = { showSettingsModal = false }
                 )
@@ -756,6 +929,13 @@ fun GameScreen(viewModel: GameViewModel) {
                         showBagDialog = false
                     },
                     onClose = { showBagDialog = false }
+                )
+            }
+
+            if (needsInitialUiChoice) {
+                FirstLaunchUiModeOverlay(
+                    isLandscape = isLandscape,
+                    onConfirm = viewModel::chooseInitialUiMode
                 )
             }
         }
@@ -815,7 +995,8 @@ private fun ActionClusterSwitcher(
     dashReadyRatio: Float,
     hapticEnabled: Boolean,
     onActionChanged: (Boolean, Boolean, Boolean, Boolean, Boolean) -> Unit,
-    translucent: Boolean
+    translucent: Boolean,
+    compact: Boolean = false
 ) {
     if (controlStyle == ControlStyle.CLASSIC_ARCADE) {
         ClassicArcadeActionCluster(
@@ -833,7 +1014,8 @@ private fun ActionClusterSwitcher(
             dashReadyRatio = dashReadyRatio,
             hapticEnabled = hapticEnabled,
             onActionChanged = onActionChanged,
-            translucent = translucent
+            translucent = translucent,
+            compact = compact
         )
     } else {
         ModernActionCluster(
@@ -851,7 +1033,8 @@ private fun ActionClusterSwitcher(
             dashReadyRatio = dashReadyRatio,
             hapticEnabled = hapticEnabled,
             onActionChanged = onActionChanged,
-            translucent = translucent
+            translucent = translucent,
+            compact = compact
         )
     }
 }
@@ -864,7 +1047,8 @@ private fun GameViewportContainer(
     onOpenSettings: () -> Unit,
     onOpenElements: () -> Unit,
     onOpenBag: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isModernFullscreen: Boolean = false
 ) {
     Box(modifier = modifier) {
         GameCanvas(
@@ -878,16 +1062,19 @@ private fun GameViewportContainer(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .fillMaxWidth()
-                .then(if (isLandscape) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier)
+                .then(if (isLandscape && !isModernFullscreen) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier)
+                .then(if (isModernFullscreen) Modifier.windowInsetsPadding(WindowInsets.displayCutout) else Modifier)
                 .padding(
                     start = 10.dp,
-                    end = if (isLandscape) 264.dp else 10.dp,
-                    top = 6.dp,
+                    end = if (isLandscape && !isModernFullscreen) 264.dp else 10.dp,
+                    top = if (isModernFullscreen) 58.dp else 6.dp,
                     bottom = 6.dp
                 ),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            PersianTopHud(hud = hud)
+            if (!isModernFullscreen) {
+                PersianTopHud(hud = hud)
+            }
 
             if (hud.phase == GamePhase.PLAYING && !hud.activeEventTitle.isNullOrEmpty()) {
                 DynamicEventWarningBanner(
@@ -1003,10 +1190,20 @@ private fun PersianTopHud(hud: HudSnapshot) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(Color(0x99090D16))
-                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
-                .padding(horizontal = 10.dp, vertical = 5.dp),
+                .clip(RoundedCornerShape(11.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color(0xD8081124), Color(0xCC0D1B36), Color(0xD8081124))
+                    )
+                )
+                .border(
+                    1.dp,
+                    Brush.horizontalGradient(
+                        listOf(NesCyanDash.copy(alpha = 0.48f), Color(0xFF3E639B).copy(alpha = 0.72f), NesGold.copy(alpha = 0.38f))
+                    ),
+                    RoundedCornerShape(11.dp)
+                )
+                .padding(horizontal = 10.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1080,15 +1277,15 @@ private fun BossHealthBanner(hud: HudSnapshot) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(10.dp, RoundedCornerShape(12.dp), ambientColor = borderColor.copy(alpha = 0.35f))
+                .shadow(8.dp, RoundedCornerShape(12.dp), ambientColor = borderColor.copy(alpha = 0.40f))
                 .clip(RoundedCornerShape(12.dp))
                 .background(
                     Brush.horizontalGradient(
-                        listOf(Color(0xEB220912), Color(0xEB150B1C), Color(0xEB220912))
+                        listOf(Color(0xE81C0B1F), Color(0xE80C1832), Color(0xE81C0B1F))
                     )
                 )
-                .border(1.5.dp, borderColor, RoundedCornerShape(12.dp))
-                .padding(horizontal = 10.dp, vertical = 6.dp)
+                .border(1.dp, borderColor.copy(alpha = 0.88f), RoundedCornerShape(12.dp))
+                .padding(horizontal = 10.dp, vertical = 5.dp)
                 .testTag("boss_health_banner"),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
@@ -1301,7 +1498,7 @@ private fun DynamicEventWarningBanner(title: String, warning: String, remainingS
 }
 
 @Composable
-private fun QuickBagButton(
+internal fun QuickBagButton(
     bagTotal: Int,
     onOpenBag: () -> Unit,
     translucent: Boolean,
@@ -1434,9 +1631,9 @@ private fun UnifiedGameplayStatusStrip(
             if (hud.settings.classicNoHpMode) {
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(Color(0xD40B1120))
-                        .border(1.dp, NesGold.copy(alpha = 0.8f), RoundedCornerShape(9.dp))
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0xD40A1428))
+                        .border(0.9.dp, NesGold.copy(alpha = 0.78f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 7.dp, vertical = 3.dp)
                         .testTag("hud_classic_no_hp_badge"),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1455,9 +1652,9 @@ private fun UnifiedGameplayStatusStrip(
             } else {
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(Color(0xD40B1120))
-                        .border(1.dp, (if (hpRatio < 0.35f) NesMarioRed else LobbyEmeraldGlow).copy(alpha = 0.65f), RoundedCornerShape(9.dp))
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0xD40A1428))
+                        .border(0.9.dp, (if (hpRatio < 0.35f) NesMarioRed else LobbyEmeraldGlow).copy(alpha = 0.78f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 7.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -1499,9 +1696,9 @@ private fun UnifiedGameplayStatusStrip(
             if (hud.hasAk47) {
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(Color(0xD40B1120))
-                        .border(1.dp, tierColor.copy(alpha = 0.85f), RoundedCornerShape(9.dp))
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0xD40A1428))
+                        .border(0.9.dp, tierColor.copy(alpha = 0.82f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 7.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -1534,9 +1731,9 @@ private fun UnifiedGameplayStatusStrip(
             }
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(Color(0xD40B1120))
-                    .border(1.dp, elemColor.copy(alpha = 0.85f), RoundedCornerShape(9.dp))
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xD40A1428))
+                    .border(0.9.dp, elemColor.copy(alpha = 0.78f), RoundedCornerShape(8.dp))
                     .clickable(onClick = onOpenElements)
                     .padding(horizontal = 7.dp, vertical = 3.dp)
                     .testTag("hud_element_chip")
@@ -1655,7 +1852,7 @@ private fun HudMiniChip(
     text: String,
     color: Color,
     border: Color,
-    bg: Color = Color(0xAA0F172A),
+    bg: Color = Color(0xCC0A1428),
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -1930,6 +2127,7 @@ private fun PauseGridActionButton(
 @Composable
 private fun OptionsDialogOverlay(
     settings: GameSettings,
+    deviceMaxRefreshHz: Int,
     onUpdateSettings: (GameSettings) -> Unit,
     onClose: () -> Unit
 ) {
@@ -1992,6 +2190,17 @@ private fun OptionsDialogOverlay(
                         Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.options_close), tint = NesTextMuted)
                     }
                 }
+
+                UiModeSelectorSection(
+                    selectedMode = settings.uiExperienceMode,
+                    onSelectMode = { mode -> onUpdateSettings(settings.copy(uiExperienceMode = mode)) }
+                )
+
+                FpsSelectorSection(
+                    selectedFps = settings.fpsTarget,
+                    deviceMaxRefreshHz = deviceMaxRefreshHz,
+                    onSelectFps = { fps -> onUpdateSettings(settings.copy(fpsTarget = fps)) }
+                )
 
                 Text(
                     text = stringResource(R.string.options_control_style),

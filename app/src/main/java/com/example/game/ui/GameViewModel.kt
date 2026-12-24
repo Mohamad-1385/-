@@ -19,9 +19,11 @@ import com.example.game.model.DifficultyLevel
 import com.example.game.model.ElementType
 import com.example.game.model.EnemyType
 import com.example.game.model.FaceStyle
+import com.example.game.model.FpsTarget
 import com.example.game.model.GameMode
 import com.example.game.model.GamePhase
 import com.example.game.model.GameSettings
+import com.example.game.model.UiExperienceMode
 import com.example.game.model.GloveStyle
 import com.example.game.model.HairColor
 import com.example.game.model.HairStyle
@@ -69,6 +71,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val _cheatBannerMessage = MutableStateFlow<String?>(null)
     val cheatBannerMessage: StateFlow<String?> = _cheatBannerMessage.asStateFlow()
 
+    private val _needsInitialUiChoice = MutableStateFlow(!prefs.getBoolean("ui_mode_selected", false))
+    val needsInitialUiChoice: StateFlow<Boolean> = _needsInitialUiChoice.asStateFlow()
+
+    private val _deviceMaxRefreshHz = MutableStateFlow(60)
+    val deviceMaxRefreshHz: StateFlow<Int> = _deviceMaxRefreshHz.asStateFlow()
+
     private var homeCheatTapCount = 0
 
     @Volatile
@@ -81,6 +89,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private var p2KeyInput = InputState()
 
     private var accumulator = 0f
+    private var renderAccumulator = 0f
     private var tickCounter = 0L
 
     init {
@@ -118,9 +127,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         engine.selectCustomConfig(savedCustom)
 
         val savedStyle = prefs.getString("control_style", ControlStyle.CLASSIC_ARCADE.name)
+        val savedUiMode = prefs.getString("ui_experience_mode", UiExperienceMode.CLASSIC_DECK.name)
+        val savedFps = prefs.getString("fps_target", FpsTarget.STANDARD_60.name)
         val loadedSettings = GameSettings(
             controlStyle = ControlStyle.entries.firstOrNull { it.name == savedStyle } ?: ControlStyle.CLASSIC_ARCADE,
-            doubleJumpEnabled = prefs.getBoolean("double_jump_v2", false),
+            uiExperienceMode = UiExperienceMode.entries.firstOrNull { it.name == savedUiMode } ?: UiExperienceMode.CLASSIC_DECK,
+            fpsTarget = FpsTarget.entries.firstOrNull { it.name == savedFps } ?: FpsTarget.STANDARD_60,
+            doubleJumpEnabled = prefs.getBoolean("double_jump_v3", true),
             coinMagnetEnabled = prefs.getBoolean("coin_magnet", false),
             screenShakeEnabled = prefs.getBoolean("screen_shake", true),
             damageNumbersEnabled = prefs.getBoolean("damage_numbers", true),
@@ -451,11 +464,35 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         emitHud()
     }
 
+    fun setDeviceMaxRefreshHz(hz: Int) {
+        val clamped = hz.coerceIn(60, 240)
+        if (_deviceMaxRefreshHz.value != clamped) {
+            _deviceMaxRefreshHz.value = clamped
+        }
+    }
+
+    fun chooseInitialUiMode(mode: UiExperienceMode) {
+        val preferredControl = when (mode) {
+            UiExperienceMode.MODERN_FULLSCREEN -> ControlStyle.JOYSTICK
+            UiExperienceMode.CLASSIC_DECK -> ControlStyle.CLASSIC_ARCADE
+        }
+        prefs.edit().putBoolean("ui_mode_selected", true).apply()
+        _needsInitialUiChoice.value = false
+        updateSettings(
+            engine.settings.copy(
+                uiExperienceMode = mode,
+                controlStyle = preferredControl
+            )
+        )
+    }
+
     fun updateSettings(newSettings: GameSettings) {
         engine.updateSettings(newSettings)
         prefs.edit()
             .putString("control_style", newSettings.controlStyle.name)
-            .putBoolean("double_jump_v2", newSettings.doubleJumpEnabled)
+            .putString("ui_experience_mode", newSettings.uiExperienceMode.name)
+            .putString("fps_target", newSettings.fpsTarget.name)
+            .putBoolean("double_jump_v3", newSettings.doubleJumpEnabled)
             .putBoolean("coin_magnet", newSettings.coinMagnetEnabled)
             .putBoolean("screen_shake", newSettings.screenShakeEnabled)
             .putBoolean("damage_numbers", newSettings.damageNumbersEnabled)
@@ -538,14 +575,50 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             p2KeyInput.jumpHeld || p2KeyInput.runFireHeld
         val p2 = if (hasP2) p2KeyInput else null
 
-        val fixedStep = 1f / 60f
-        accumulator = (accumulator + deltaSeconds.coerceAtMost(0.06f)).coerceAtMost(0.12f)
-        while (accumulator >= fixedStep) {
-            engine.update(fixedStep, merged, p2)
-            accumulator -= fixedStep
+        val clampedDt = deltaSeconds.coerceIn(0f, 0.06f)
+        val maxHz = _deviceMaxRefreshHz.value.coerceIn(60, 240)
+        val targetFps = when (val pref = engine.settings.fpsTarget) {
+            FpsTarget.DEVICE_MAX -> maxHz
+            else -> pref.targetFps.coerceIn(30, 240)
         }
-        tickCounter++
-        emitHud()
+
+        if (targetFps <= 60) {
+            // Classic fixed 60Hz physics step; throttle visual redraw for 30/60 FPS caps
+            val fixedStep = 1f / 60f
+            accumulator = (accumulator + clampedDt).coerceAtMost(0.12f)
+            var stepped = false
+            while (accumulator >= fixedStep) {
+                engine.update(fixedStep, merged, p2)
+                accumulator -= fixedStep
+                stepped = true
+            }
+            val minRenderInterval = 1f / targetFps.toFloat()
+            renderAccumulator += clampedDt
+            if (stepped && renderAccumulator >= minRenderInterval * 0.90f) {
+                renderAccumulator = (renderAccumulator - minRenderInterval).coerceIn(0f, minRenderInterval)
+                tickCounter++
+                emitHud()
+            }
+        } else {
+            // High-refresh mode (90 / 120 / MAX): smooth sub-stepped dt pacing for every display frame
+            val minRenderInterval = 1f / targetFps.toFloat()
+            renderAccumulator += clampedDt
+            accumulator = (accumulator + clampedDt).coerceAtMost(0.12f)
+            if (renderAccumulator >= minRenderInterval * 0.88f) {
+                val maxSubStep = 1f / 60f
+                while (accumulator > maxSubStep) {
+                    engine.update(maxSubStep, merged, p2)
+                    accumulator -= maxSubStep
+                }
+                if (accumulator > 0.0005f) {
+                    engine.update(accumulator, merged, p2)
+                    accumulator = 0f
+                }
+                renderAccumulator = 0f
+                tickCounter++
+                emitHud()
+            }
+        }
     }
 
     fun updateViewportWidth(worldWidthPx: Float) {

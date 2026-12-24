@@ -48,6 +48,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -551,12 +552,23 @@ fun ArsenalUpgradeDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Image(
-                                bitmap = PixelArtAssets.weaponFor(wt, entry.level).right,
-                                contentDescription = wt.persianName,
-                                filterQuality = FilterQuality.None,
-                                modifier = Modifier.size(width = 40.dp, height = 16.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 66.dp, height = 36.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFF142544))
+                                    .border(0.9.dp, rarColor.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 4.dp, vertical = 3.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    bitmap = PixelArtAssets.weaponFor(wt, entry.level).right,
+                                    contentDescription = wt.persianName,
+                                    contentScale = ContentScale.Fit,
+                                    filterQuality = FilterQuality.None,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
                             Column(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
                                 Text(
                                     text = "${wt.persianName} • ${entry.rarity.persianName} Lv.${entry.level}",

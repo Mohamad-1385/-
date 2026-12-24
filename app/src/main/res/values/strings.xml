@@ -76,4 +76,13 @@
     <string name="cd_btn_sound">قطع و وصل صدا</string>
     <string name="cd_btn_restart">شروع مجدد مرحله</string>
     <string name="cd_btn_settings">تنظیمات</string>
+    <string name="options_ui_mode">حالت نمایش و رابط کاربری</string>
+    <string name="options_ui_classic">کلاسیک دوبخشی</string>
+    <string name="options_ui_modern">مدرن تمام‌صفحه</string>
+    <string name="options_fps_title">نرخ فریم (FPS)</string>
+    <string name="onboarding_ui_title">حالت بازی خود را انتخاب کن</string>
+    <string name="onboarding_ui_subtitle">هر زمان از بخش تنظیمات قابل تغییر است</string>
+    <string name="onboarding_ui_classic_badge">فعلی • نوستالژیک</string>
+    <string name="onboarding_ui_modern_badge">پیشنهادی • تمام‌صفحه</string>
+    <string name="onboarding_ui_confirm">ادامه و ورود به بازی</string>
 </resources>

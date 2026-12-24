@@ -758,58 +758,309 @@ object PixelArtAssets {
     val bigStarIdle by lazy { buildPair(makeBigRows(0), starPaletteA) }
     val bigStarJump by lazy { buildPair(makeBigRows(jump = true), starPaletteB) }
 
-    // --- Detailed AK-47 Assault Rifle Sprites (Lv.1 .. Lv.4) ---
+    // --- High-Contrast Crisp Weapon Sprites (28x11 — Distinct SFG2-Style Silhouettes!) ---
     private val ak47Rows = listOf(
-        "..............D.....K.",
-        ".....DDDDDDDDDMDDDDDK.",
-        "WWWW.KKKKKKKKLLLLDDDDD",
-        "WWWLKKKKKKKKKWWWWMM...",
-        "WWWW.KKKDDDDD.........",
-        ".....KKK.BBB..........",
-        ".....KK..BBB..........",
-        "..........BBB.........",
-        "...........BB........."
+        "...................S..D.....",
+        "......DDDDDDDDDDD.SMSSDD....",
+        "WW...OMMMMMMMMMMMMMMMMDSSSSD",
+        "WWWLOMMMMMSSMMMMMMMDDDS.....",
+        "WWWWODDDDDDDDDDD............",
+        "WWWW..ODDD..BBLB............",
+        "WW....ODD...BBLB............",
+        "......OD.....BBLB...........",
+        ".............BBLB...........",
+        "..............BB............",
+        "............................"
     )
     private val ak47DragonRows = listOf(
-        "..............D.....K.",
-        ".....DDDDDDDDDMDDDDDK.",
-        "WWWW.KKKKKKKKLLLLDDDDD",
-        "WWWLKKKKKKKKKWWWWMM...",
-        "WWWW.KKKDDDDD.........",
-        ".....KKKBBBB..........",
-        ".....KKBBBBBB.........",
-        "........BBBB..........",
-        ".........BB..........."
+        "...................S..D.....",
+        "......DDDDDDDDDDD.SMSSDD....",
+        "WW...OMMMMMMMMMMMMMMMMDSSSSD",
+        "WWWLOMMMMMSSMMMMMMMDDDS.....",
+        "WWWWODDDDDDDDDDD............",
+        "WWWW..ODDD.BBBBBB...........",
+        "WW....ODD..BBLBBB...........",
+        "......OD....BBBB............",
+        ".............BB.............",
+        "............................",
+        "............................"
     )
+    private val m4Rows = listOf(
+        "........SSSS.SS.............",
+        ".......OMMMMOOMM............",
+        "OOOO...DDDDDDDDDDDDMM.......",
+        "OMMMOOMMMMMSSMMMMMMMMMMMMSSD",
+        "OMMMOODDDDDDDDDDDMMMD.......",
+        "OOOO...ODD..SSSS............",
+        ".......ODD..SMSS............",
+        ".......OD...SSSS............",
+        "............SSSS............",
+        "............................",
+        "............................"
+    )
+    private val m16Rows = listOf(
+        ".........SSSSSSSS...........",
+        "........O........O..........",
+        "WWOO...OMMMMMMMMMMMM..D.....",
+        "WWMMOOMMMMMMSSMMMMMMMMMDSSSD",
+        "WWOO..ODDDDDDDDDDDDD........",
+        "WW.....ODD...SSSS...........",
+        ".......ODD...SMSS...........",
+        ".......OD....SSSS...........",
+        "............................",
+        "............................",
+        "............................"
+    )
+    private val mp5Rows = listOf(
+        ".........O..SS..............",
+        ".......OOMMMMMMMOO..........",
+        "OOOOOOOMMMMMSSMMMMMMMMDD....",
+        "OMMM..ODDDDDDDDDDDMMMDDSS...",
+        "O......ODD...MM..DD.........",
+        ".......OD...MMM.............",
+        "............MMM.............",
+        ".............MM.............",
+        ".............MM.............",
+        "............................",
+        "............................"
+    )
+    private val uziRows = listOf(
+        ".......O.......O............",
+        ".....OOMMMMMMMMMMM..........",
+        "....OMMMMMMMSSMMMMMMMDDD....",
+        "....ODDDDDDDDDDDDDDD........",
+        "........ODD..MM.............",
+        "........ODD..MM.............",
+        "........ODD..MM.............",
+        "........OD...MM.............",
+        ".............MM.............",
+        "............................",
+        "............................"
+    )
+    private val sniperRows = listOf(
+        ".........OSSSSSSSO..........",
+        "........OSCCCCCCCMSO........",
+        ".........OSSSSSSSO..........",
+        "WW.....OMMMMMSSMMMMMMMMMMMMM",
+        "WWWWOOMMMMMMDDDDDDDDDD....SD",
+        "WWWW..ODDDDDDDD.............",
+        "......ODD...M..M............",
+        "......OD....M..M............",
+        "...........MM..MM...........",
+        "............................",
+        "............................"
+    )
+    private val railgunRows = listOf(
+        "........CCCCCCCCCC..........",
+        "......OOMMMMMMMMMMOOOOOO....",
+        "OOOOOOMMCCCCCCCCCCMMMMMMMMMS",
+        "OMMMOOMMMMMMMMMMMMCCCCCCCCCS",
+        "OOOOOOMMCCCCCCCCCCMMMMMMMMMS",
+        "......OODDD..DD.............",
+        ".......ODD...DD.............",
+        ".......OD...................",
+        "............................",
+        "............................",
+        "............................"
+    )
+    private val shotgunRows = listOf(
+        "............................",
+        "......OMMMMMMMMMMMMMMMMMMSSD",
+        "WW...OMMMMMSSMMMMMDDDDDDSS..",
+        "WWWWOODDDDDDDDDDDLLLLLL.....",
+        "WWWW...ODD..DDDDDD..........",
+        "WW.....ODD..................",
+        ".......OD...................",
+        "............................",
+        "............................",
+        "............................",
+        "............................"
+    )
+    private val heavyPistolRows = listOf(
+        "............................",
+        "......OSSSSSSSSSSSSSSSD.....",
+        "......OMMMMMMMMMMMMMMMMSS...",
+        "......ODDDDDDDDDDDD.........",
+        "......ODD..O................",
+        "......ODD...................",
+        "......ODD...................",
+        "......OD....................",
+        "............................",
+        "............................",
+        "............................"
+    )
+    private val rpgRows = listOf(
+        "......................RRRRR.",
+        "DDDD..OGGGGGGGGGGGGGGRRRRRRW",
+        "DDDDDGGGGGGSSGGGGGGGGRRRRRRW",
+        "DDDD..OGGGGGGGGGGGGGGRRRRRR.",
+        ".......ODD..WW..WW..........",
+        ".......ODD..WW..WW..........",
+        ".......OD...................",
+        "............................",
+        "............................",
+        "............................",
+        "............................"
+    )
+    private val grenadeLauncherRows = listOf(
+        "............................",
+        "......O...GGGGG.............",
+        "WW...OMMGGRRRRRGGMMMMMMSSD..",
+        "WWWWOOMMGGRRRRRGGMMMMMMSSD..",
+        "WWWW..O...GGGGG.............",
+        "......ODD...DD..............",
+        "......OD....................",
+        "............................",
+        "............................",
+        "............................",
+        "............................"
+    )
+    private val minigunRows = listOf(
+        "......OOMM...SSSSSSSSSSSSSD.",
+        "....OOMMMM..ODDDDDDDDDDDDDS.",
+        "...OMMMMMM..OSSSSSSSSSSSSSD.",
+        "....OODDDD..ODDDDDDDDDDDDDS.",
+        "......OD...GGOSSSSSSSSSSSSSD",
+        "...........GGG..............",
+        "...........GGG..............",
+        "...........GGG..............",
+        "............................",
+        "............................",
+        "............................"
+    )
+    private val laserRows = listOf(
+        "........CCCCCCCCCC..........",
+        ".....OOMMMMMMMMMMMCCCCCCCC..",
+        "...OOMMCCCCWWCCCCCMMMMMMMMM.",
+        "...OOMMMMMMMMMMMMMCCCCCCCCS.",
+        ".....OODDD...CCCC...........",
+        "......ODD...................",
+        "......OD....................",
+        "............................",
+        "............................",
+        "............................",
+        "............................"
+    )
+    private val flamethrowerRows = listOf(
+        ".......RRRRRR...............",
+        ".....ORRRRRRRRO..MMMMMMMMOO.",
+        "...OOMMMMMMMMMMMMDSSSSSSOOO.",
+        "...OODDDDDYYYYDD.MMMMMMMMOO.",
+        "......ODD.YYYY..............",
+        "......OD....................",
+        "............................",
+        "............................",
+        "............................",
+        "............................",
+        "............................"
+    )
+    private val bowRows = listOf(
+        "............WW..............",
+        "...........WW.S.............",
+        "..........WW..S.............",
+        ".........WW...S.............",
+        "........WW....SGGGGGGGGGGS..",
+        ".......WW.....SGGGGGGGGGGSSS",
+        "........WW....S.............",
+        ".........WW...S.............",
+        "..........WW..S.............",
+        "...........WW.S.............",
+        "............WW.............."
+    )
+    private val warHammerRows = listOf(
+        "...............OOOOOOO......",
+        "..............OMMMMMMMO.....",
+        "..............OMSSSSSMO.....",
+        "..OOOOOOOOOOOOOMMMMMMMO.....",
+        "..OWWWWWWWWWWWMGGGGGGMO.....",
+        "..OOOOOOOOOOOOOMMMMMMMO.....",
+        "..............OMSSSSSMO.....",
+        "..............OMMMMMMMO.....",
+        "...............OOOOOOO......",
+        "............................",
+        "............................"
+    )
+    private val elementStaffRows = listOf(
+        "....................CCC.....",
+        "...................CWWWC....",
+        "..................CWSSSCW...",
+        "..OOOOOOOOOOOOOOOOCWWWWWC...",
+        "..OLLLLLLLLLLLLLLOCWWWC.....",
+        "..OOOOOOOOOOOOOOO..CCC......",
+        "....................Y.......",
+        "............................",
+        "............................",
+        "............................",
+        "............................"
+    )
+    private val dualKatanaRows = listOf(
+        "......................WWSSS.",
+        "....................WWSSSS..",
+        "..................WWSSSS....",
+        "....OO..WW..WWWWWWSSSS......",
+        "..OOMMGGOOSSSSSSSSSS........",
+        "....OO..CC..CCCCCC..........",
+        "....................CCSSSS..",
+        "......................CCSSS.",
+        "............................",
+        "............................",
+        "............................"
+    )
+    private val teslaCoilRows = listOf(
+        "....................CCC.....",
+        "......O..OO..OO..OOCWWWC....",
+        "...OOMM..CC..CC..CCCSSSC....",
+        "...OOMMMMSSMMSSMMSSCWWWC....",
+        ".....OODDCC..CC..CC.CCC.....",
+        "......ODD...................",
+        "......OD....................",
+        "............................",
+        "............................",
+        "............................",
+        "............................"
+    )
+    private val swordFlatRows = listOf(
+        "............................",
+        "............................",
+        "........YY.............SSS..",
+        "........YY.SSSSSSSSSSSSWWSS.",
+        "..WWWWGGYYSSWWWWWWWWWWWWWSS.",
+        "..WWWWGGYY.SSSSSSSSSSSSWWSS.",
+        "........YY.............SSS..",
+        "............................",
+        "............................",
+        "............................",
+        "............................"
+    )
+
     val ak47Sprite by lazy {
         buildPair(
             ak47Rows,
-            mapOf('.' to 0, 'W' to 0xFFA0522D.toInt(), 'L' to 0xFFCD853F.toInt(), 'M' to 0xFF475569.toInt(), 'D' to 0xFF1E293B.toInt(), 'K' to 0xFF090D16.toInt(), 'B' to 0xFF78350F.toInt())
+            mapOf('.' to 0, 'O' to 0xFF1A2233.toInt(), 'W' to 0xFFB45309.toInt(), 'L' to 0xFFF59E0B.toInt(), 'M' to 0xFF64748B.toInt(), 'D' to 0xFF334155.toInt(), 'S' to 0xFFCBD5E1.toInt(), 'B' to 0xFF92400E.toInt())
         )
     }
     val ak47GoldSprite by lazy {
         buildPair(
             ak47Rows,
-            mapOf('.' to 0, 'W' to 0xFFD97706.toInt(), 'L' to 0xFFFDE047.toInt(), 'M' to 0xFFFBBF24.toInt(), 'D' to 0xFFB45309.toInt(), 'K' to 0xFF1E293B.toInt(), 'B' to 0xFFF59E0B.toInt())
+            mapOf('.' to 0, 'O' to 0xFF451A03.toInt(), 'W' to 0xFFD97706.toInt(), 'L' to 0xFFFEF08A.toInt(), 'M' to 0xFFFBBF24.toInt(), 'D' to 0xFFB45309.toInt(), 'S' to 0xFFFFFFFF.toInt(), 'B' to 0xFFF59E0B.toInt())
         )
     }
     val ak47PlasmaSprite by lazy {
         buildPair(
             ak47Rows,
-            mapOf('.' to 0, 'W' to 0xFF0E7490.toInt(), 'L' to 0xFF67E8F9.toInt(), 'M' to 0xFF22D3EE.toInt(), 'D' to 0xFF1E293B.toInt(), 'K' to 0xFF0F172A.toInt(), 'B' to 0xFF06B6D4.toInt())
+            mapOf('.' to 0, 'O' to 0xFF082F49.toInt(), 'W' to 0xFF0284C7.toInt(), 'L' to 0xFF7DD3FC.toInt(), 'M' to 0xFF22D3EE.toInt(), 'D' to 0xFF0E7490.toInt(), 'S' to 0xFFE0F2FE.toInt(), 'B' to 0xFF06B6D4.toInt())
         )
     }
     val ak47DragonSprite by lazy {
         buildPair(
             ak47DragonRows,
-            mapOf('.' to 0, 'W' to 0xFF991B1B.toInt(), 'L' to 0xFFFACC15.toInt(), 'M' to 0xFFEF4444.toInt(), 'D' to 0xFF450A0A.toInt(), 'K' to 0xFF090D16.toInt(), 'B' to 0xFFEA580C.toInt())
+            mapOf('.' to 0, 'O' to 0xFF450A0A.toInt(), 'W' to 0xFFDC2626.toInt(), 'L' to 0xFFFACC15.toInt(), 'M' to 0xFFEF4444.toInt(), 'D' to 0xFF7F1D1D.toInt(), 'S' to 0xFFFDE68A.toInt(), 'B' to 0xFFEA580C.toInt())
         )
     }
-
     val ak47MythicSprite by lazy {
         buildPair(
             ak47DragonRows,
-            mapOf('.' to 0, 'W' to 0xFFF59E0B.toInt(), 'L' to 0xFFFFFFFF.toInt(), 'M' to 0xFF38BDF8.toInt(), 'D' to 0xFF7C2D12.toInt(), 'K' to 0xFF090D16.toInt(), 'B' to 0xFFFACC15.toInt())
+            mapOf('.' to 0, 'O' to 0xFF3B1A00.toInt(), 'W' to 0xFFF59E0B.toInt(), 'L' to 0xFFFFFFFF.toInt(), 'M' to 0xFF38BDF8.toInt(), 'D' to 0xFFB45309.toInt(), 'S' to 0xFFFFFFFF.toInt(), 'B' to 0xFFFACC15.toInt())
         )
     }
 
@@ -821,245 +1072,144 @@ object PixelArtAssets {
         else -> ak47Sprite
     }
 
-    // --- MP4 Submachine Gun ---
-    private val mp4Rows = listOf(
-        ".......KK.............",
-        "...KKKKKKKKKKMM.......",
-        "..KKKKKKKKKKKMMMMMMM..",
-        "..KKKDDDDDDKKDDDDD....",
-        "....KKK..MMM..........",
-        "....KK...MMM..........",
-        ".........MMM..........",
-        "..........MM..........",
-        "......................"
-    )
     val mp4Sprite by lazy {
         buildPair(
-            mp4Rows,
-            mapOf('.' to 0, 'K' to 0xFF1E293B.toInt(), 'D' to 0xFF334155.toInt(), 'M' to 0xFF38BDF8.toInt())
+            mp5Rows,
+            mapOf('.' to 0, 'O' to 0xFF1E293B.toInt(), 'D' to 0xFF475569.toInt(), 'M' to 0xFF64748B.toInt(), 'S' to 0xFF38BDF8.toInt())
         )
     }
-
-    // --- RPG-7 Rocket Launcher ---
-    private val rpgRows = listOf(
-        "..................RRRR",
-        ".DDDD.GGGGGGGGGGGRRRRR",
-        "DDDDGGGGGGGGGGGGGRRRRR",
-        ".DDDD.GGGGGGWWGGG.RRRR",
-        "........KK..KK........",
-        "........KK..KK........",
-        "........K.............",
-        "......................",
-        "......................"
-    )
     val rpgSprite by lazy {
         buildPair(
             rpgRows,
-            mapOf('.' to 0, 'G' to 0xFF15803D.toInt(), 'D' to 0xFF475569.toInt(), 'W' to 0xFF78350F.toInt(), 'K' to 0xFF0F172A.toInt(), 'R' to 0xFFEF4444.toInt())
+            mapOf('.' to 0, 'O' to 0xFF14532D.toInt(), 'G' to 0xFF22C55E.toInt(), 'D' to 0xFF64748B.toInt(), 'W' to 0xFF92400E.toInt(), 'S' to 0xFFBBF7D0.toInt(), 'R' to 0xFFEF4444.toInt())
         )
     }
-
-    // --- .50 Caliber Heavy Sniper Rifle ---
-    private val caliberRows = listOf(
-        ".......KKKK...........",
-        "......KCCCCK..........",
-        "....KKKKKKKKKMMMMMMMMM",
-        "WWWWKKKKKKKKKDDDDDD...",
-        "WWWW.KKKDDDD..........",
-        ".....KKK.MM...........",
-        ".....KK..MM...........",
-        "......................",
-        "......................"
-    )
     val caliberSprite by lazy {
         buildPair(
-            caliberRows,
-            mapOf('.' to 0, 'W' to 0xFF334155.toInt(), 'K' to 0xFF0F172A.toInt(), 'D' to 0xFF475569.toInt(), 'M' to 0xFFFACC15.toInt(), 'C' to 0xFF22D3EE.toInt())
+            sniperRows,
+            mapOf('.' to 0, 'O' to 0xFF0F172A.toInt(), 'W' to 0xFF475569.toInt(), 'D' to 0xFF334155.toInt(), 'M' to 0xFF94A3B8.toInt(), 'S' to 0xFFE2E8F0.toInt(), 'C' to 0xFF38BDF8.toInt())
         )
     }
-
-    // --- 5-Barrel Tactical Shotgun ---
-    private val shotgunRows = listOf(
-        "......................",
-        ".....DDDDDDDDDDDDDDDDD",
-        "WWWW.KKKKKKKKDDDDDDDD.",
-        "WWWWKKKKKKKKKLLLLLL...",
-        "....KKKDDDD...........",
-        "....KK................",
-        "......................",
-        "......................",
-        "......................"
-    )
     val shotgunSprite by lazy {
         buildPair(
             shotgunRows,
-            mapOf('.' to 0, 'W' to 0xFF92400E.toInt(), 'K' to 0xFF0F172A.toInt(), 'D' to 0xFF475569.toInt(), 'L' to 0xFFF59E0B.toInt())
+            mapOf('.' to 0, 'O' to 0xFF1A2233.toInt(), 'W' to 0xFFB45309.toInt(), 'D' to 0xFF475569.toInt(), 'M' to 0xFF94A3B8.toInt(), 'S' to 0xFFE2E8F0.toInt(), 'L' to 0xFFF59E0B.toInt())
         )
     }
-
-    // --- Plasma Laser Cannon ---
-    private val laserRows = listOf(
-        "......CCCCCC..........",
-        "....KKKKKKKKCCCCCCCCCC",
-        "..WWKKKKKKKKWWWWWWCCCC",
-        "..WW.KKKCCCC..........",
-        ".....KK...............",
-        "......................",
-        "......................",
-        "......................",
-        "......................"
-    )
     val laserSprite by lazy {
         buildPair(
             laserRows,
-            mapOf('.' to 0, 'W' to 0xFF1E293B.toInt(), 'K' to 0xFF0F172A.toInt(), 'C' to 0xFF22D3EE.toInt())
+            mapOf('.' to 0, 'O' to 0xFF0F172A.toInt(), 'D' to 0xFF334155.toInt(), 'M' to 0xFF64748B.toInt(), 'W' to 0xFFFFFFFF.toInt(), 'C' to 0xFF22D3EE.toInt(), 'S' to 0xFFE0F2FE.toInt())
         )
     }
-
-    // --- Rotary Minigun ---
-    private val minigunRows = listOf(
-        ".....KKKK...GGGGGGGGGG",
-        "...KKKKKKKKKDDDDDDDDDD",
-        "..KKKKKKKKKKGGGGGGGGGG",
-        "....KKK..MMMDDDDDDDDDD",
-        "....KK...MMM..........",
-        ".........MMM..........",
-        "......................",
-        "......................",
-        "......................"
-    )
     val minigunSprite by lazy {
         buildPair(
             minigunRows,
-            mapOf('.' to 0, 'K' to 0xFF0F172A.toInt(), 'D' to 0xFF64748B.toInt(), 'G' to 0xFFFACC15.toInt(), 'M' to 0xFF334155.toInt())
+            mapOf('.' to 0, 'O' to 0xFF1E293B.toInt(), 'D' to 0xFF475569.toInt(), 'M' to 0xFF64748B.toInt(), 'S' to 0xFFCBD5E1.toInt(), 'G' to 0xFFFACC15.toInt())
         )
     }
-
-    // --- Dragon Flamethrower ---
-    private val flamethrowerRows = listOf(
-        "......RRRR............",
-        "....RRRRRRR.DDDDDDDDDO",
-        "..KKKKKKKKKKDDDDDDDOOO",
-        "..KKK.YYYY..DDDDDDDO..",
-        ".....KK...............",
-        "......................",
-        "......................",
-        "......................",
-        "......................"
-    )
     val flamethrowerSprite by lazy {
         buildPair(
             flamethrowerRows,
-            mapOf('.' to 0, 'R' to 0xFFDC2626.toInt(), 'Y' to 0xFFFACC15.toInt(), 'K' to 0xFF0F172A.toInt(), 'D' to 0xFF475569.toInt(), 'O' to 0xFFF97316.toInt())
+            mapOf('.' to 0, 'O' to 0xFF431407.toInt(), 'R' to 0xFFEF4444.toInt(), 'Y' to 0xFFFACC15.toInt(), 'D' to 0xFF475569.toInt(), 'M' to 0xFF94A3B8.toInt(), 'S' to 0xFFE2E8F0.toInt())
         )
     }
-
-    // --- Additional 10 Weapons for the 18-Weapon Arsenal ---
-    val m4Sprite by lazy { buildPair(ak47Rows, mapOf('.' to 0, 'W' to 0xFF1E293B.toInt(), 'L' to 0xFF60A5FAL, 'M' to 0xFF3B82F6.toInt(), 'D' to 0xFF334155.toInt(), 'K' to 0xFF090D16.toInt(), 'B' to 0xFF475569.toInt()).mapValues { it.value.toInt() }) }
-    val m16Sprite by lazy { buildPair(ak47Rows, mapOf('.' to 0, 'W' to 0xFF312E81.toInt(), 'L' to 0xFF818CF8.toInt(), 'M' to 0xFF6366F1.toInt(), 'D' to 0xFF1E1B4B.toInt(), 'K' to 0xFF090D16.toInt(), 'B' to 0xFF4338CA.toInt())) }
-    val mp5Sprite by lazy { buildPair(mp4Rows, mapOf('.' to 0, 'K' to 0xFF0F172A.toInt(), 'D' to 0xFF1E293B.toInt(), 'M' to 0xFF2DD4BF.toInt())) }
+    val m4Sprite by lazy {
+        buildPair(
+            m4Rows,
+            mapOf('.' to 0, 'O' to 0xFF1E293B.toInt(), 'D' to 0xFF334155.toInt(), 'M' to 0xFF64748B.toInt(), 'S' to 0xFF93C5FD.toInt())
+        )
+    }
+    val m16Sprite by lazy {
+        buildPair(
+            m16Rows,
+            mapOf('.' to 0, 'O' to 0xFF1E1B4B.toInt(), 'W' to 0xFF475569.toInt(), 'D' to 0xFF334155.toInt(), 'M' to 0xFF818CF8.toInt(), 'S' to 0xFFE0E7FF.toInt())
+        )
+    }
+    val mp5Sprite by lazy {
+        buildPair(
+            mp5Rows,
+            mapOf('.' to 0, 'O' to 0xFF134E4A.toInt(), 'D' to 0xFF334155.toInt(), 'M' to 0xFF64748B.toInt(), 'S' to 0xFF2DD4BF.toInt())
+        )
+    }
     val uziSprite by lazy {
         buildPair(
-            listOf(
-                "......................",
-                "....KKKKKKKKMM........",
-                "...KKKKKKKKKMMMMMM....",
-                "...KKKDDDDKKDDDD......",
-                "......KKK.............",
-                "......KKK.............",
-                "......KK..............",
-                "......................",
-                "......................"
-            ),
-            mapOf('.' to 0, 'K' to 0xFF0F172A.toInt(), 'D' to 0xFF334155.toInt(), 'M' to 0xFF34D399.toInt())
+            uziRows,
+            mapOf('.' to 0, 'O' to 0xFF064E3B.toInt(), 'D' to 0xFF334155.toInt(), 'M' to 0xFF64748B.toInt(), 'S' to 0xFF34D399.toInt())
         )
     }
     val heavyPistolSprite by lazy {
         buildPair(
-            listOf(
-                "......................",
-                ".....DDDDDDDDDDD......",
-                ".....KKKKKKKKKKKMM....",
-                ".....KKKDDDD..........",
-                ".....KKK..............",
-                ".....KK...............",
-                "......................",
-                "......................",
-                "......................"
-            ),
-            mapOf('.' to 0, 'K' to 0xFF0F172A.toInt(), 'D' to 0xFF94A3B8.toInt(), 'M' to 0xFFE2E8F0.toInt())
+            heavyPistolRows,
+            mapOf('.' to 0, 'O' to 0xFF1E293B.toInt(), 'D' to 0xFF475569.toInt(), 'M' to 0xFF94A3B8.toInt(), 'S' to 0xFFF1F5F9.toInt())
         )
     }
-    val grenadeLauncherSprite by lazy { buildPair(rpgRows, mapOf('.' to 0, 'G' to 0xFF4D7C0F.toInt(), 'D' to 0xFF334155.toInt(), 'W' to 0xFF84CC16.toInt(), 'K' to 0xFF0F172A.toInt(), 'R' to 0xFFFACC15.toInt())) }
+    val grenadeLauncherSprite by lazy {
+        buildPair(
+            grenadeLauncherRows,
+            mapOf('.' to 0, 'O' to 0xFF1A2E05.toInt(), 'W' to 0xFF92400E.toInt(), 'G' to 0xFF65A30D.toInt(), 'D' to 0xFF475569.toInt(), 'M' to 0xFF94A3B8.toInt(), 'R' to 0xFFFACC15.toInt(), 'S' to 0xFFE2E8F0.toInt())
+        )
+    }
     val bowSprite by lazy {
         buildPair(
-            listOf(
-                ".........WW...........",
-                "........WW.K..........",
-                ".......WW..K..........",
-                "......WW...KGGGG......",
-                ".....WW....KKKKK......",
-                "......WW...K..........",
-                ".......WW..K..........",
-                "........WW.K..........",
-                ".........WW..........."
-            ),
-            mapOf('.' to 0, 'W' to 0xFF92400E.toInt(), 'K' to 0xFFE2E8F0.toInt(), 'G' to 0xFFF59E0B.toInt())
+            bowRows,
+            mapOf('.' to 0, 'W' to 0xFFB45309.toInt(), 'S' to 0xFFF1F5F9.toInt(), 'G' to 0xFFFACC15.toInt())
         )
     }
     val warHammerWeaponSprite by lazy {
         buildPair(
-            listOf(
-                "............DDDDDD....",
-                "...........DDDDDDDD...",
-                "...KKKKKKKKKKKKKKKK...",
-                "...KKKKKKKKKKKKKKKK...",
-                "...........DDDDDDDD...",
-                "............DDDDDD....",
-                "......................",
-                "......................",
-                "......................"
-            ),
-            mapOf('.' to 0, 'K' to 0xFF78350F.toInt(), 'D' to 0xFFD97706.toInt())
+            warHammerRows,
+            mapOf('.' to 0, 'O' to 0xFF451A03.toInt(), 'W' to 0xFF92400E.toInt(), 'M' to 0xFF94A3B8.toInt(), 'S' to 0xFFF1F5F9.toInt(), 'G' to 0xFFF59E0B.toInt())
         )
     }
     val elementStaffSprite by lazy {
         buildPair(
-            listOf(
-                "................CC....",
-                "...............CWWC...",
-                "..KKKKKKKKKKKKKKCC....",
-                "..KKKKKKKKKKKKKK......",
-                "................Y.....",
-                "......................",
-                "......................",
-                "......................",
-                "......................"
-            ),
-            mapOf('.' to 0, 'K' to 0xFF6B21A8.toInt(), 'C' to 0xFFC084FC.toInt(), 'W' to 0xFFFFFFFF.toInt(), 'Y' to 0xFFFACC15.toInt())
+            elementStaffRows,
+            mapOf('.' to 0, 'O' to 0xFF3B0764.toInt(), 'L' to 0xFF9333EA.toInt(), 'C' to 0xFFC084FC.toInt(), 'W' to 0xFFF3E8FF.toInt(), 'S' to 0xFFFFFFFF.toInt(), 'Y' to 0xFFFACC15.toInt())
         )
     }
-    val plasmaShotgunSprite by lazy { buildPair(shotgunRows, mapOf('.' to 0, 'W' to 0xFF1E293B.toInt(), 'K' to 0xFF0F172A.toInt(), 'D' to 0xFF0284C7.toInt(), 'L' to 0xFF38BDF8.toInt())) }
-    val frostCannonSprite by lazy { buildPair(rpgRows, mapOf('.' to 0, 'G' to 0xFF0284C7.toInt(), 'D' to 0xFF082F49.toInt(), 'W' to 0xFF7DD3FC.toInt(), 'K' to 0xFF0F172A.toInt(), 'R' to 0xFFE0F2FE.toInt())) }
-    val teslaCoilSprite by lazy { buildPair(laserRows, mapOf('.' to 0, 'W' to 0xFF1E1B4B.toInt(), 'K' to 0xFF0F172A.toInt(), 'C' to 0xFFFACC15.toInt())) }
+    val plasmaShotgunSprite by lazy {
+        buildPair(
+            shotgunRows,
+            mapOf('.' to 0, 'O' to 0xFF082F49.toInt(), 'W' to 0xFF0369A1.toInt(), 'D' to 0xFF334155.toInt(), 'M' to 0xFF38BDF8.toInt(), 'S' to 0xFFE0F2FE.toInt(), 'L' to 0xFF22D3EE.toInt())
+        )
+    }
+    val frostCannonSprite by lazy {
+        buildPair(
+            rpgRows,
+            mapOf('.' to 0, 'O' to 0xFF082F49.toInt(), 'G' to 0xFF0EA5E9.toInt(), 'D' to 0xFF334155.toInt(), 'W' to 0xFF38BDF8.toInt(), 'S' to 0xFFE0F2FE.toInt(), 'R' to 0xFF7DD3FC.toInt())
+        )
+    }
+    val teslaCoilSprite by lazy {
+        buildPair(
+            teslaCoilRows,
+            mapOf('.' to 0, 'O' to 0xFF1E1B4B.toInt(), 'D' to 0xFF475569.toInt(), 'M' to 0xFF94A3B8.toInt(), 'S' to 0xFFFFFFFF.toInt(), 'C' to 0xFFFACC15.toInt(), 'W' to 0xFFFEF08A.toInt())
+        )
+    }
     val dualKatanaSprite by lazy {
         buildPair(
-            listOf(
-                "...............WWWWWW.",
-                "..............WWCCCC..",
-                "..KKKKWWWWWWWWWWCC....",
-                "...KKKCCCCCCCCCC......",
-                "......KK..............",
-                "......................",
-                "......................",
-                "......................",
-                "......................"
-            ),
-            mapOf('.' to 0, 'K' to 0xFF1E1B4B.toInt(), 'W' to 0xFFE2E8F0.toInt(), 'C' to 0xFFEC4899.toInt())
+            dualKatanaRows,
+            mapOf('.' to 0, 'O' to 0xFF1E1B4B.toInt(), 'M' to 0xFF64748B.toInt(), 'G' to 0xFFFACC15.toInt(), 'W' to 0xFFCBD5E1.toInt(), 'S' to 0xFFFFFFFF.toInt(), 'C' to 0xFFEC4899.toInt())
         )
     }
-    val clusterMortarSprite by lazy { buildPair(rpgRows, mapOf('.' to 0, 'G' to 0xFFB45309.toInt(), 'D' to 0xFF451A03.toInt(), 'W' to 0xFFF59E0B.toInt(), 'K' to 0xFF0F172A.toInt(), 'R' to 0xFFEF4444.toInt())) }
-    val railgunSprite by lazy { buildPair(caliberRows, mapOf('.' to 0, 'W' to 0xFF0F172A.toInt(), 'K' to 0xFF020617.toInt(), 'D' to 0xFF1D4ED8.toInt(), 'M' to 0xFF22D3EE.toInt(), 'C' to 0xFFFFFFFF.toInt())) }
+    val clusterMortarSprite by lazy {
+        buildPair(
+            grenadeLauncherRows,
+            mapOf('.' to 0, 'O' to 0xFF431407.toInt(), 'W' to 0xFF7C2D12.toInt(), 'G' to 0xFFEA580C.toInt(), 'D' to 0xFF475569.toInt(), 'M' to 0xFF94A3B8.toInt(), 'R' to 0xFFFB923C.toInt(), 'S' to 0xFFFED7AA.toInt())
+        )
+    }
+    val railgunSprite by lazy {
+        buildPair(
+            railgunRows,
+            mapOf('.' to 0, 'O' to 0xFF082F49.toInt(), 'D' to 0xFF334155.toInt(), 'M' to 0xFF94A3B8.toInt(), 'C' to 0xFF22D3EE.toInt(), 'S' to 0xFFFFFFFF.toInt())
+        )
+    }
+    val swordFlatSprite by lazy {
+        buildPair(
+            swordFlatRows,
+            mapOf('.' to 0, 'W' to 0xFF92400E.toInt(), 'G' to 0xFFD97706.toInt(), 'Y' to 0xFFFACC15.toInt(), 'S' to 0xFF38BDF8.toInt())
+        )
+    }
 
     fun weaponFor(type: WeaponType, level: Int): SpritePair = when (type) {
         WeaponType.AK47 -> ak47ForLevel(level)
@@ -1077,7 +1227,7 @@ object PixelArtAssets {
         WeaponType.LASER -> laserSprite
         WeaponType.FLAMETHROWER -> flamethrowerSprite
         WeaponType.BOW -> bowSprite
-        WeaponType.SWORD_BLADE -> swordSprite
+        WeaponType.SWORD_BLADE -> swordFlatSprite
         WeaponType.WAR_HAMMER -> warHammerWeaponSprite
         WeaponType.ELEMENT_STAFF -> elementStaffSprite
         WeaponType.PLASMA_SHOTGUN -> plasmaShotgunSprite
