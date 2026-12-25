@@ -36,6 +36,10 @@ import com.example.game.model.LabOpticPart
 import com.example.game.model.LabReceiverPart
 import com.example.game.model.LabStockPart
 import com.example.game.model.LabWeaponShape
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.alpha
+import com.example.game.model.WeaponPartsAssembly
+import com.example.game.model.WeaponType
 import com.example.ui.theme.LobbyBgDeep
 import com.example.ui.theme.LobbySurfaceCard
 

@@ -83,6 +83,7 @@ import com.example.game.model.WeaponLoadoutCategory
 import com.example.game.model.WeaponRarity
 import com.example.game.model.WeaponType
 import com.example.game.model.loadoutCategory
+import com.example.game.sprites.ClassicHdWeaponSprites
 import com.example.game.sprites.PixelArtAssets
 import com.example.ui.theme.LobbyBgDeep
 import com.example.ui.theme.LobbyBorderCrisp
@@ -252,13 +253,12 @@ private fun ArsenalWeaponsSubTab(
                             contentAlignment = Alignment.Center
                         ) {
                             Image(
-                                bitmap = PixelArtAssets.weaponFor(cat.iconWeapon, 3).right,
+                                bitmap = ClassicHdWeaponSprites.forWeapon(cat.iconWeapon, 3).right,
                                 contentDescription = cat.persianLabel,
-                                contentScale = ContentScale.Fit,
-                                filterQuality = FilterQuality.None,
+                                filterQuality = FilterQuality.High,
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                                    .padding(horizontal = 8.dp, vertical = 6.dp)
                             )
                             Box(
                                 modifier = Modifier
@@ -377,14 +377,13 @@ private fun ArsenalWeaponsSubTab(
                 contentAlignment = Alignment.Center
             ) {
                 Image(
-                    bitmap = PixelArtAssets.weaponFor(cat.iconWeapon, 2).right,
+                    bitmap = ClassicHdWeaponSprites.forWeapon(cat.iconWeapon, 2).right,
                     contentDescription = cat.persianLabel,
-                    contentScale = ContentScale.Fit,
-                    filterQuality = FilterQuality.None,
+                    filterQuality = FilterQuality.High,
                     alpha = if (isCur) 1f else 0.68f,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 6.dp, vertical = 6.dp)
+                        .padding(horizontal = 4.dp, vertical = 4.dp)
                 )
             }
         }
@@ -439,14 +438,13 @@ private fun ArsenalWeaponsSubTab(
                         contentAlignment = Alignment.Center
                     ) {
                         Image(
-                            bitmap = PixelArtAssets.weaponFor(activeWeapon, entry.level).right,
+                            bitmap = ClassicHdWeaponSprites.forWeapon(activeWeapon, entry.level).right,
                             contentDescription = activeWeapon.persianName,
-                            contentScale = ContentScale.Fit,
-                            filterQuality = FilterQuality.None,
+                            filterQuality = FilterQuality.High,
                             alpha = if (unlocked) 1f else 0.42f,
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = 8.dp, vertical = 8.dp)
+                                .padding(horizontal = 6.dp, vertical = 4.dp)
                         )
                     }
 
@@ -641,14 +639,13 @@ private fun ArsenalWeaponsSubTab(
                             contentAlignment = Alignment.Center
                         ) {
                             Image(
-                                bitmap = PixelArtAssets.weaponFor(wt, entry.level).right,
+                                bitmap = ClassicHdWeaponSprites.forWeapon(wt, entry.level).right,
                                 contentDescription = wt.persianName,
-                                contentScale = ContentScale.Fit,
-                                filterQuality = FilterQuality.None,
+                                filterQuality = FilterQuality.High,
                                 alpha = if (unlocked) 1f else 0.40f,
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                                    .padding(horizontal = 6.dp, vertical = 4.dp)
                             )
                             if (!unlocked) {
                                 Icon(
@@ -1118,46 +1115,42 @@ fun LobbyCodexPage(seenTutorials: Set<ItemType>) {
 fun LobbySettingsPage(
     settings: GameSettings,
     deviceMaxRefreshHz: Int,
+    actualFps: Int,
     onUpdateSettings: (GameSettings) -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        SolidConsoleCard {
-            UiModeSelectorSection(
-                selectedMode = settings.uiExperienceMode,
-                onSelectMode = { mode -> onUpdateSettings(settings.copy(uiExperienceMode = mode)) }
-            )
-            Spacer(modifier = Modifier.height(10.dp))
+        // 1. Performance & Controls
+        SolidConsoleCard(paddingVertical = 10.dp) {
             FpsSelectorSection(
                 selectedFps = settings.fpsTarget,
                 deviceMaxRefreshHz = deviceMaxRefreshHz,
+                actualFps = actualFps,
                 onSelectFps = { fps -> onUpdateSettings(settings.copy(fpsTarget = fps)) }
             )
-        }
-
-        SolidConsoleCard {
-            Text(stringResource(R.string.options_control_style), style = MaterialTheme.typography.titleMedium, color = NesGold, fontSize = 13.sp)
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Text("نوع کنترل", style = MaterialTheme.typography.titleMedium, color = NesGold, fontSize = 11.5.sp)
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 LobbyControlStyleCard(
-                    label = stringResource(R.string.options_classic_arcade),
+                    label = "کلاسیک",
                     selected = settings.controlStyle == ControlStyle.CLASSIC_ARCADE,
                     onClick = { onUpdateSettings(settings.copy(controlStyle = ControlStyle.CLASSIC_ARCADE)) },
                     modifier = Modifier.weight(1f).testTag("opt_classic_arcade")
                 )
                 LobbyControlStyleCard(
-                    label = stringResource(R.string.options_joystick),
+                    label = "جوی‌استیک",
                     selected = settings.controlStyle == ControlStyle.JOYSTICK,
                     onClick = { onUpdateSettings(settings.copy(controlStyle = ControlStyle.JOYSTICK)) },
                     modifier = Modifier.weight(1f).testTag("opt_joystick")
                 )
                 LobbyControlStyleCard(
-                    label = stringResource(R.string.options_dpad),
+                    label = "جهتی",
                     selected = settings.controlStyle == ControlStyle.DPAD,
                     onClick = { onUpdateSettings(settings.copy(controlStyle = ControlStyle.DPAD)) },
                     modifier = Modifier.weight(1f).testTag("opt_dpad")
@@ -1165,21 +1158,17 @@ fun LobbySettingsPage(
             }
         }
 
-        SolidConsoleCard(paddingVertical = 8.dp) {
-            Text("گیم‌پلی و جلوه‌ها", style = MaterialTheme.typography.titleMedium, color = NesCyanDash, fontSize = 12.sp)
+        // 2. Essential Gameplay Toggles (Compact 2x2)
+        SolidConsoleCard(paddingVertical = 10.dp) {
+            Text("گیم‌پلی", style = MaterialTheme.typography.titleMedium, color = NesCyanDash, fontSize = 11.5.sp)
             Spacer(modifier = Modifier.height(6.dp))
             val toggles = listOf(
-                Triple(stringResource(R.string.options_classic_no_hp), settings.classicNoHpMode, "opt_classic_no_hp") to { v: Boolean -> onUpdateSettings(settings.copy(classicNoHpMode = v)) },
-                Triple(stringResource(R.string.options_unexpected_events), settings.unexpectedEventsEnabled, "opt_unexpected_events") to { v: Boolean -> onUpdateSettings(settings.copy(unexpectedEventsEnabled = v)) },
-                Triple(stringResource(R.string.options_double_jump), settings.doubleJumpEnabled, "opt_double_jump") to { v: Boolean -> onUpdateSettings(settings.copy(doubleJumpEnabled = v)) },
-                Triple(stringResource(R.string.options_magnet), settings.coinMagnetEnabled, "opt_magnet") to { v: Boolean -> onUpdateSettings(settings.copy(coinMagnetEnabled = v)) },
-                Triple(stringResource(R.string.options_shake), settings.screenShakeEnabled, "opt_shake") to { v: Boolean -> onUpdateSettings(settings.copy(screenShakeEnabled = v)) },
-                Triple(stringResource(R.string.options_dmg_numbers), settings.damageNumbersEnabled, "opt_dmg_numbers") to { v: Boolean -> onUpdateSettings(settings.copy(damageNumbersEnabled = v)) },
-                Triple(stringResource(R.string.options_weather), settings.weatherEnabled, "opt_weather") to { v: Boolean -> onUpdateSettings(settings.copy(weatherEnabled = v)) },
-                Triple(stringResource(R.string.options_companion), settings.aiCompanionEnabled, "opt_companion") to { v: Boolean -> onUpdateSettings(settings.copy(aiCompanionEnabled = v)) },
-                Triple(stringResource(R.string.options_haptic), settings.hapticEnabled, "opt_haptic") to { v: Boolean -> onUpdateSettings(settings.copy(hapticEnabled = v)) }
+                Triple("بدون HP (کلاسیک)", settings.classicNoHpMode, "opt_classic_no_hp") to { v: Boolean -> onUpdateSettings(settings.copy(classicNoHpMode = v)) },
+                Triple("رویداد چالشی", settings.unexpectedEventsEnabled, "opt_unexpected_events") to { v: Boolean -> onUpdateSettings(settings.copy(unexpectedEventsEnabled = v)) },
+                Triple("همراه هوشمند", settings.aiCompanionEnabled, "opt_companion") to { v: Boolean -> onUpdateSettings(settings.copy(aiCompanionEnabled = v)) },
+                Triple("لرزش لمسی", settings.hapticEnabled, "opt_haptic") to { v: Boolean -> onUpdateSettings(settings.copy(hapticEnabled = v)) }
             )
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 toggles.chunked(2).forEach { pair ->
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         pair.forEach { (meta, onToggle) ->
@@ -1192,7 +1181,7 @@ fun LobbySettingsPage(
                                     .background(if (checked) NesPipeGreen.copy(alpha = 0.16f) else LobbyBgDeep)
                                     .border(1.dp, if (checked) NesPipeGreen.copy(alpha = 0.7f) else LobbyBorderCrisp, RoundedCornerShape(10.dp))
                                     .clickable { onToggle(!checked) }
-                                    .padding(horizontal = 8.dp)
+                                    .padding(horizontal = 10.dp)
                                     .testTag(tag),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
@@ -1201,38 +1190,61 @@ fun LobbySettingsPage(
                                     text = label,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (checked) NesTextWhite else NesTextMuted,
-                                    fontSize = 8.8.sp,
-                                    maxLines = 2,
+                                    fontSize = 9.2.sp,
+                                    maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
                                 Box(
                                     modifier = Modifier
-                                        .size(10.dp)
+                                        .size(9.dp)
                                         .clip(CircleShape)
                                         .background(if (checked) NesPipeGreen else Color(0xFF475569))
                                 )
                             }
                         }
-                        if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
                     }
                 }
             }
         }
 
-        SolidConsoleCard {
-            Text("صدا و دوبله فارسی", style = MaterialTheme.typography.titleMedium, color = NesPipeGreen, fontSize = 13.sp)
-            Spacer(modifier = Modifier.height(8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                LobbySwitchRow(stringResource(R.string.options_music), settings.musicEnabled, { onUpdateSettings(settings.copy(musicEnabled = it)) }, "opt_music")
-                LobbySwitchRow(stringResource(R.string.options_sfx), settings.sfxEnabled, { onUpdateSettings(settings.copy(sfxEnabled = it)) }, "opt_sfx")
-                LobbySwitchRow(stringResource(R.string.options_tts), settings.ttsEnabled, { onUpdateSettings(settings.copy(ttsEnabled = it)) }, "opt_tts")
-                LobbyVolumeSlider("بلندی موسیقی (${(settings.musicVolume * 100).toInt()}%)", settings.musicVolume, { onUpdateSettings(settings.copy(musicVolume = it)) }, "slider_music_volume")
-                LobbyVolumeSlider("بلندی افکت صوتی (${(settings.sfxVolume * 100).toInt()}%)", settings.sfxVolume, { onUpdateSettings(settings.copy(sfxVolume = it)) }, "slider_sfx_volume")
-                LobbyVolumeSlider("بلندی دوبله فارسی (${(settings.voiceVolume * 100).toInt()}%)", settings.voiceVolume, { onUpdateSettings(settings.copy(voiceVolume = it)) }, "slider_voice_volume")
+        // 3. Compact Audio Section (3 Pills + Slim Sliders)
+        SolidConsoleCard(paddingVertical = 10.dp) {
+            Text("صدا", style = MaterialTheme.typography.titleMedium, color = NesPipeGreen, fontSize = 11.5.sp)
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val audioPills = listOf(
+                    Triple("موسیقی", settings.musicEnabled, "opt_music") to { v: Boolean -> onUpdateSettings(settings.copy(musicEnabled = v)) },
+                    Triple("افکت", settings.sfxEnabled, "opt_sfx") to { v: Boolean -> onUpdateSettings(settings.copy(sfxEnabled = v)) },
+                    Triple("دوبله", settings.ttsEnabled, "opt_tts") to { v: Boolean -> onUpdateSettings(settings.copy(ttsEnabled = v)) }
+                )
+                audioPills.forEach { (meta, onToggle) ->
+                    val (label, checked, tag) = meta
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (checked) NesGold.copy(alpha = 0.18f) else LobbyBgDeep)
+                            .border(1.dp, if (checked) NesGold.copy(alpha = 0.72f) else LobbyBorderCrisp, RoundedCornerShape(10.dp))
+                            .clickable { onToggle(!checked) }
+                            .testTag(tag),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(label, style = MaterialTheme.typography.labelSmall, color = if (checked) NesGold else NesTextMuted, fontSize = 10.sp, maxLines = 1)
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                LobbyVolumeSlider("موسیقی ${(settings.musicVolume * 100).toInt()}%", settings.musicVolume, { onUpdateSettings(settings.copy(musicVolume = it)) }, "slider_music_volume")
+                LobbyVolumeSlider("افکت ${(settings.sfxVolume * 100).toInt()}%", settings.sfxVolume, { onUpdateSettings(settings.copy(sfxVolume = it)) }, "slider_sfx_volume")
+                if (settings.ttsEnabled) {
+                    LobbyVolumeSlider("دوبله ${(settings.voiceVolume * 100).toInt()}%", settings.voiceVolume, { onUpdateSettings(settings.copy(voiceVolume = it)) }, "slider_voice_volume")
+                }
             }
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(6.dp))
     }
 }
 
@@ -1290,20 +1302,22 @@ private fun LobbyVolumeSlider(
     onValueChange: (Float) -> Unit,
     testTag: String
 ) {
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .background(LobbyBgDeep)
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = 10.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = NesTextWhite, fontSize = 10.sp)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = NesTextWhite, fontSize = 9.5.sp, modifier = Modifier.width(68.dp), maxLines = 1)
         Slider(
             value = value,
             onValueChange = onValueChange,
             valueRange = 0f..1f,
             colors = SliderDefaults.colors(thumbColor = NesCyanDash, activeTrackColor = NesPipeGreen, inactiveTrackColor = NesConsoleBezel),
-            modifier = Modifier.testTag(testTag)
+            modifier = Modifier.weight(1f).testTag(testTag)
         )
     }
 }

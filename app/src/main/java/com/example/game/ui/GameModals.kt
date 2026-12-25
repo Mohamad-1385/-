@@ -93,6 +93,7 @@ import com.example.game.model.WeaponLoadoutCategory
 import com.example.game.model.WeaponRarity
 import com.example.game.model.WeaponType
 import com.example.game.model.loadoutCategory
+import com.example.game.sprites.ClassicHdWeaponSprites
 import com.example.game.sprites.PixelArtAssets
 import com.example.ui.theme.LobbyBgDeep
 import com.example.ui.theme.LobbyBorderCrisp
@@ -350,13 +351,12 @@ fun WeaponSelectOverlay(
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Image(
-                                                bitmap = PixelArtAssets.weaponFor(cat.iconWeapon, displayLevel).right,
+                                                bitmap = ClassicHdWeaponSprites.forWeapon(cat.iconWeapon, displayLevel).right,
                                                 contentDescription = cat.persianLabel,
-                                                contentScale = ContentScale.Fit,
-                                                filterQuality = FilterQuality.None,
+                                                filterQuality = FilterQuality.High,
                                                 modifier = Modifier
                                                     .fillMaxSize()
-                                                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                                                    .padding(horizontal = 6.dp, vertical = 6.dp)
                                             )
                                             Box(
                                                 modifier = Modifier
@@ -473,14 +473,13 @@ fun WeaponSelectOverlay(
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Image(
-                                                    bitmap = PixelArtAssets.weaponFor(weapon, displayLevel).right,
+                                                    bitmap = ClassicHdWeaponSprites.forWeapon(weapon, displayLevel).right,
                                                     contentDescription = weapon.persianName,
-                                                    contentScale = ContentScale.Fit,
-                                                    filterQuality = FilterQuality.None,
+                                                    filterQuality = FilterQuality.High,
                                                     alpha = if (unlocked) 1f else 0.40f,
                                                     modifier = Modifier
                                                         .fillMaxSize()
-                                                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                                                        .padding(horizontal = 6.dp, vertical = 5.dp)
                                                 )
                                                 if (!unlocked) {
                                                     Icon(

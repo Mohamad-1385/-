@@ -485,29 +485,20 @@ enum class ControlStyle {
     DPAD
 }
 
-enum class UiExperienceMode(
-    val persianName: String,
-    val persianSubtitle: String
-) {
-    CLASSIC_DECK("کلاسیک دوبخشی", "نمایش کنسولی فعلی با صفحه بالا و کنترلر پایین"),
-    MODERN_FULLSCREEN("مدرن تمام‌صفحه", "تمام‌صفحه، حرفه‌ای و بهینه برای گوشی با دکمه‌های شیشه‌ای")
-}
-
 enum class FpsTarget(
     val shortLabel: String,
     val persianSubtitle: String,
     val targetFps: Int
 ) {
-    CLASSIC_30("30", "کلاسیک کم‌مصرف", 30),
-    STANDARD_60("60", "کلاسیک اصلی", 60),
+    CLASSIC_30("30", "کم‌مصرف", 30),
+    STANDARD_60("60", "استاندارد", 60),
     HIGH_90("90", "روان", 90),
-    ULTRA_120("120", "بسیار روان", 120),
-    DEVICE_MAX("MAX", "حداکثر گوشی", 0)
+    ULTRA_120("120", "خیلی روان", 120),
+    DEVICE_MAX("MAX", "سقف گوشی", 0)
 }
 
 data class GameSettings(
     val controlStyle: ControlStyle = ControlStyle.CLASSIC_ARCADE,
-    val uiExperienceMode: UiExperienceMode = UiExperienceMode.CLASSIC_DECK,
     val fpsTarget: FpsTarget = FpsTarget.STANDARD_60,
     val doubleJumpEnabled: Boolean = true,
     val coinMagnetEnabled: Boolean = false,
@@ -1532,5 +1523,6 @@ data class HudSnapshot(
     val timeRemaining: Int = 400,
     val isTimeUp: Boolean = false,
     val castleMessage: String = "",
-    val renderTick: Long = 0L
+    val renderTick: Long = 0L,
+    val actualFps: Int = 60
 )

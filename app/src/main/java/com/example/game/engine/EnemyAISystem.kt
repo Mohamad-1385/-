@@ -117,7 +117,7 @@ internal object EnemyAISystem {
             e.telegraphLabel = "!"
             // Shadow dash behind Mario
             val behindX = (m.x + if (m.facingRight) -28f else 28f)
-                .coerceIn(engine.cameraX + 12f, engine.activeArea.widthTiles * TILE_SIZE - 24f)
+                .safeCoerceIn(engine.cameraX + 12f, (engine.activeArea.widthTiles * TILE_SIZE - 24f).coerceAtLeast(24f))
             engine.spawnDustPuff(e.x, e.y + 8f, 0xFFA78BFAL)
             e.x = behindX
             e.y = m.y
@@ -569,6 +569,22 @@ internal object EnemyAISystem {
         val facingDir = if (engine.mario.x >= boss.x) 1f else -1f
         boss.facingRight = facingDir > 0f
 
+        val lockedBounds = engine.getBossArenaBounds()
+        val rawMinX = if (lockedBounds != null) {
+            lockedBounds.first + 4f
+        } else {
+            val mLo = minOf(boss.minX, boss.maxX)
+            if (mLo > 0f) mLo else (engine.cameraX + 8f)
+        }
+        val rawMaxX = if (lockedBounds != null) {
+            lockedBounds.second - boss.width - 4f
+        } else {
+            val mHi = maxOf(boss.minX, boss.maxX)
+            if (mHi > rawMinX) mHi else (engine.activeArea.widthTiles * TILE_SIZE - boss.width - 8f)
+        }
+        val arenaMinX = minOf(rawMinX, rawMaxX).coerceAtLeast(4f)
+        val arenaMaxX = maxOf(rawMinX, rawMaxX).coerceAtLeast(arenaMinX)
+
         val isFlyingBoss = boss.type == EnemyType.STORM_DRAGON || boss.type == EnemyType.STORM_TITAN
         if (isFlyingBoss) {
             boss.bossPhaseTimer -= dt
@@ -578,18 +594,18 @@ internal object EnemyAISystem {
             }
             if (!boss.bossGrounded) {
                 boss.x += boss.vx * speedScale * dt
-                if (boss.x <= boss.minX) { boss.x = boss.minX; boss.vx = abs(boss.vx) }
-                if (boss.x >= boss.maxX) { boss.x = boss.maxX; boss.vx = -abs(boss.vx) }
+                if (boss.x <= arenaMinX) { boss.x = arenaMinX; boss.vx = abs(boss.vx) }
+                if (boss.x >= arenaMaxX) { boss.x = arenaMaxX; boss.vx = -abs(boss.vx) }
                 boss.y = boss.baseY + sin(boss.animTimer * 3.0f) * 14f
             } else {
                 boss.y = 13f * TILE_SIZE - boss.height
-                boss.x = (boss.x + facingDir * 28f * speedScale * dt).coerceIn(boss.minX, boss.maxX)
+                boss.x = (boss.x + facingDir * 28f * speedScale * dt).safeCoerceIn(arenaMinX, arenaMaxX)
             }
         } else {
             val moveVx = if (boss.bossCharging) facingDir * 124f else boss.vx
             boss.x += moveVx * speedScale * dt
-            if (boss.x <= boss.minX) { boss.x = boss.minX; boss.vx = abs(boss.vx); boss.bossCharging = false }
-            if (boss.x >= boss.maxX) { boss.x = boss.maxX; boss.vx = -abs(boss.vx); boss.bossCharging = false }
+            if (boss.x <= arenaMinX) { boss.x = arenaMinX; boss.vx = abs(boss.vx); boss.bossCharging = false }
+            if (boss.x >= arenaMaxX) { boss.x = arenaMaxX; boss.vx = -abs(boss.vx); boss.bossCharging = false }
 
             val floorY = 13f * TILE_SIZE - boss.height
             boss.vy += 650f * dt
@@ -674,7 +690,7 @@ internal object EnemyAISystem {
                     engine.activeArea.enemies += EnemyEntity(
                         id = engine.allocId(),
                         type = minionType,
-                        x = (boss.x - facingDir * 24f).coerceIn(boss.minX, boss.maxX),
+                        x = (boss.x - facingDir * 24f).safeCoerceIn(arenaMinX, arenaMaxX),
                         y = if (minionType == EnemyType.MINI_DRAGON) 6f * TILE_SIZE else 12f * TILE_SIZE,
                         vx = facingDir * 72f,
                         vy = 0f,

@@ -114,10 +114,10 @@ import com.example.game.model.GameMode
 import com.example.game.model.GamePhase
 import com.example.game.model.GameSettings
 import com.example.game.model.HudSnapshot
-import com.example.game.model.UiExperienceMode
 import com.example.game.model.MAX_WEAPON_LEVEL
 import com.example.game.model.MagicType
 import com.example.game.model.TOTAL_STORY_STAGES
+import com.example.game.sprites.ClassicHdWeaponSprites
 import com.example.game.sprites.PixelArtAssets
 import com.example.ui.theme.LobbyBgDeep
 import com.example.ui.theme.LobbyBgElevated
@@ -151,8 +151,8 @@ import kotlinx.coroutines.isActive
 @Composable
 fun GameScreen(viewModel: GameViewModel) {
     val hud by viewModel.hud.collectAsStateWithLifecycle()
-    val needsInitialUiChoice by viewModel.needsInitialUiChoice.collectAsStateWithLifecycle()
     val deviceMaxRefreshHz by viewModel.deviceMaxRefreshHz.collectAsStateWithLifecycle()
+    val actualFps by viewModel.actualFps.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     val focusRequester = remember { FocusRequester() }
     val context = LocalContext.current
@@ -195,18 +195,10 @@ fun GameScreen(viewModel: GameViewModel) {
         }
     }
 
-    // Immersive sticky fullscreen bars when playing in Modern Fullscreen mode
-    val immersiveActive = hud.settings.uiExperienceMode == UiExperienceMode.MODERN_FULLSCREEN &&
-        hud.phase != GamePhase.TITLE && !needsInitialUiChoice
-    LaunchedEffect(immersiveActive, view) {
+    // Always keep normal system bars visible (classic deck mode)
+    LaunchedEffect(view) {
         val window = (context as? Activity)?.window ?: return@LaunchedEffect
-        val controller = WindowCompat.getInsetsController(window, view)
-        if (immersiveActive) {
-            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller.hide(WindowInsetsCompat.Type.systemBars())
-        } else {
-            controller.show(WindowInsetsCompat.Type.systemBars())
-        }
+        WindowCompat.getInsetsController(window, view).show(WindowInsetsCompat.Type.systemBars())
     }
 
     LaunchedEffect(hud.phase) {
@@ -367,8 +359,6 @@ fun GameScreen(viewModel: GameViewModel) {
             val isLandscape = maxWidth > maxHeight
             val isMuted = !hud.settings.musicEnabled && !hud.settings.sfxEnabled
 
-            val isModernFullscreen = hud.settings.uiExperienceMode == UiExperienceMode.MODERN_FULLSCREEN
-
             if (hud.phase == GamePhase.TITLE) {
                 GameLobbyShell(
                     hud = hud,
@@ -392,114 +382,6 @@ fun GameScreen(viewModel: GameViewModel) {
                     },
                     onOpenBagDialog = { showBagDialog = true }
                 )
-            } else if (isModernFullscreen) {
-                // MODERN FULLSCREEN NATIVE-MOBILE MODE (Portrait & Landscape edge-to-edge)
-                Box(modifier = Modifier.fillMaxSize().background(NesBlack)) {
-                    GameViewportContainer(
-                        viewModel = viewModel,
-                        hud = hud,
-                        isLandscape = isLandscape,
-                        isModernFullscreen = true,
-                        onOpenSettings = { showSettingsModal = true },
-                        onOpenElements = { showElementDialog = true },
-                        onOpenBag = { showBagDialog = true },
-                        modifier = Modifier.fillMaxSize()
-                    )
-
-                    ModernFullscreenTopBar(
-                        hud = hud,
-                        deviceMaxRefreshHz = deviceMaxRefreshHz,
-                        isMuted = isMuted,
-                        onOpenBag = { showBagDialog = true },
-                        onToggleMute = viewModel::toggleQuickMute,
-                        onOpenSettings = { showSettingsModal = true },
-                        onTogglePause = viewModel::togglePause,
-                        modifier = Modifier.align(Alignment.TopCenter)
-                    )
-
-                    if (hud.phase == GamePhase.PLAYING || hud.phase == GamePhase.PIPE_TRANSITION) {
-                        val modernPadSize = if (isLandscape) 136.dp else 118.dp
-                        Row(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .windowInsetsPadding(WindowInsets.navigationBars)
-                                .windowInsetsPadding(WindowInsets.displayCutout)
-                                .padding(horizontal = if (isLandscape) 20.dp else 10.dp, vertical = if (isLandscape) 12.dp else 14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Bottom
-                        ) {
-                            MovementPadSwitcher(
-                                style = hud.settings.controlStyle,
-                                hapticEnabled = hud.settings.hapticEnabled,
-                                translucent = true,
-                                padSize = modernPadSize,
-                                onDirectionChanged = viewModel::setTouchDirection
-                            )
-                            Column(
-                                horizontalAlignment = Alignment.End,
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                if (hud.phase == GamePhase.PLAYING) {
-                                    @OptIn(ExperimentalLayoutApi::class)
-                                    FlowRow(
-                                        modifier = Modifier.widthIn(max = if (isLandscape) 420.dp else 196.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        QuickSecondaryPowerButton(
-                                            powerName = hud.activeSecondaryPower.persianName,
-                                            accentArgb = hud.activeSecondaryPower.colorArgb,
-                                            onTrigger = viewModel::triggerSecondaryHeroPower,
-                                            translucent = true
-                                        )
-                                        if (hud.ultimateRatio >= 0.1f || hud.primaryElement != null) {
-                                            QuickUltimateButton(
-                                                ultimateRatio = hud.ultimateRatio,
-                                                onTriggerUltimate = viewModel::triggerUltimate,
-                                                translucent = true
-                                            )
-                                        }
-                                        if (hud.hasAk47 && !hud.infiniteAmmo && hud.akAmmo < hud.akMaxAmmo) {
-                                            QuickReloadButton(
-                                                onReload = viewModel::triggerManualReload,
-                                                translucent = true
-                                            )
-                                        }
-                                        if (hud.hasAk47 && (hud.unlockedWeaponCount > 1 || hud.secondaryWeaponType != null)) {
-                                            QuickWeaponSwapButton(
-                                                weaponType = hud.weaponType,
-                                                secondaryWeaponType = hud.secondaryWeaponType,
-                                                akLevel = hud.akLevel,
-                                                onSwapWeapon = viewModel::cycleWeapon,
-                                                translucent = true
-                                            )
-                                        }
-                                    }
-                                }
-                                ActionClusterSwitcher(
-                                    controlStyle = hud.settings.controlStyle,
-                                    hasAk47 = hud.hasAk47,
-                                    weaponType = hud.weaponType,
-                                    akLevel = hud.akLevel,
-                                    akAmmo = hud.akAmmo,
-                                    akMaxAmmo = hud.akMaxAmmo,
-                                    infiniteAmmo = hud.infiniteAmmo,
-                                    akReloadProgress = hud.akReloadProgress,
-                                    magicType = hud.magicType,
-                                    magicReadyRatio = hud.magicReadyRatio,
-                                    hasSword = hud.hasSword,
-                                    swordReadyRatio = hud.swordReadyRatio,
-                                    dashReadyRatio = hud.dashReadyRatio,
-                                    hapticEnabled = hud.settings.hapticEnabled,
-                                    onActionChanged = { f, j, d, mg, sw -> viewModel.setTouchActions(f, j, d, mg, sw) },
-                                    translucent = true,
-                                    compact = !isLandscape
-                                )
-                            }
-                        }
-                    }
-                }
             } else if (isLandscape) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     GameViewportContainer(
@@ -906,6 +788,7 @@ fun GameScreen(viewModel: GameViewModel) {
                 OptionsDialogOverlay(
                     settings = hud.settings,
                     deviceMaxRefreshHz = deviceMaxRefreshHz,
+                    actualFps = actualFps,
                     onUpdateSettings = viewModel::updateSettings,
                     onClose = { showSettingsModal = false }
                 )
@@ -929,13 +812,6 @@ fun GameScreen(viewModel: GameViewModel) {
                         showBagDialog = false
                     },
                     onClose = { showBagDialog = false }
-                )
-            }
-
-            if (needsInitialUiChoice) {
-                FirstLaunchUiModeOverlay(
-                    isLandscape = isLandscape,
-                    onConfirm = viewModel::chooseInitialUiMode
                 )
             }
         }
@@ -1047,8 +923,7 @@ private fun GameViewportContainer(
     onOpenSettings: () -> Unit,
     onOpenElements: () -> Unit,
     onOpenBag: () -> Unit,
-    modifier: Modifier = Modifier,
-    isModernFullscreen: Boolean = false
+    modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier) {
         GameCanvas(
@@ -1062,19 +937,16 @@ private fun GameViewportContainer(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .fillMaxWidth()
-                .then(if (isLandscape && !isModernFullscreen) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier)
-                .then(if (isModernFullscreen) Modifier.windowInsetsPadding(WindowInsets.displayCutout) else Modifier)
+                .then(if (isLandscape) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier)
                 .padding(
                     start = 10.dp,
-                    end = if (isLandscape && !isModernFullscreen) 264.dp else 10.dp,
-                    top = if (isModernFullscreen) 58.dp else 6.dp,
+                    end = if (isLandscape) 264.dp else 10.dp,
+                    top = 6.dp,
                     bottom = 6.dp
                 ),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            if (!isModernFullscreen) {
-                PersianTopHud(hud = hud)
-            }
+            PersianTopHud(hud = hud)
 
             if (hud.phase == GamePhase.PLAYING && !hud.activeEventTitle.isNullOrEmpty()) {
                 DynamicEventWarningBanner(
@@ -1704,10 +1576,10 @@ private fun UnifiedGameplayStatusStrip(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Image(
-                        bitmap = PixelArtAssets.weaponFor(hud.weaponType, hud.akLevel.coerceAtLeast(1)).right,
-                        contentDescription = null,
-                        filterQuality = FilterQuality.None,
-                        modifier = Modifier.size(width = 18.dp, height = 8.dp)
+                        bitmap = ClassicHdWeaponSprites.forWeapon(hud.weaponType, hud.akLevel.coerceAtLeast(1)).right,
+                        contentDescription = hud.weaponType.persianName,
+                        filterQuality = FilterQuality.High,
+                        modifier = Modifier.size(width = 26.dp, height = 12.dp)
                     )
                     Text(
                         text = "${hud.weaponType.shortTag} $tierTag $ammoText",
@@ -2128,6 +2000,7 @@ private fun PauseGridActionButton(
 private fun OptionsDialogOverlay(
     settings: GameSettings,
     deviceMaxRefreshHz: Int,
+    actualFps: Int,
     onUpdateSettings: (GameSettings) -> Unit,
     onClose: () -> Unit
 ) {
@@ -2191,21 +2064,18 @@ private fun OptionsDialogOverlay(
                     }
                 }
 
-                UiModeSelectorSection(
-                    selectedMode = settings.uiExperienceMode,
-                    onSelectMode = { mode -> onUpdateSettings(settings.copy(uiExperienceMode = mode)) }
-                )
-
                 FpsSelectorSection(
                     selectedFps = settings.fpsTarget,
                     deviceMaxRefreshHz = deviceMaxRefreshHz,
+                    actualFps = actualFps,
                     onSelectFps = { fps -> onUpdateSettings(settings.copy(fpsTarget = fps)) }
                 )
 
                 Text(
-                    text = stringResource(R.string.options_control_style),
+                    text = "نوع کنترل",
                     style = MaterialTheme.typography.labelSmall,
-                    color = NesTextMuted
+                    color = NesTextMuted,
+                    fontSize = 10.sp
                 )
 
                 Row(
@@ -2213,114 +2083,111 @@ private fun OptionsDialogOverlay(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     ControlStyleChip(
-                        label = stringResource(R.string.options_classic_arcade),
+                        label = "کلاسیک",
                         selected = settings.controlStyle == ControlStyle.CLASSIC_ARCADE,
                         onClick = { onUpdateSettings(settings.copy(controlStyle = ControlStyle.CLASSIC_ARCADE)) },
                         modifier = Modifier.weight(1f).testTag("opt_classic_arcade")
                     )
                     ControlStyleChip(
-                        label = stringResource(R.string.options_joystick),
+                        label = "جوی‌استیک",
                         selected = settings.controlStyle == ControlStyle.JOYSTICK,
                         onClick = { onUpdateSettings(settings.copy(controlStyle = ControlStyle.JOYSTICK)) },
                         modifier = Modifier.weight(1f).testTag("opt_joystick")
                     )
                     ControlStyleChip(
-                        label = stringResource(R.string.options_dpad),
+                        label = "جهتی",
                         selected = settings.controlStyle == ControlStyle.DPAD,
                         onClick = { onUpdateSettings(settings.copy(controlStyle = ControlStyle.DPAD)) },
                         modifier = Modifier.weight(1f).testTag("opt_dpad")
                     )
                 }
 
-                SettingSwitchRow(
-                    label = stringResource(R.string.options_classic_no_hp),
-                    checked = settings.classicNoHpMode,
-                    onCheckedChange = { onUpdateSettings(settings.copy(classicNoHpMode = it)) },
-                    testTag = "opt_classic_no_hp"
+                // Compact 2x2 gameplay grid — only essential switches
+                val quickToggles = listOf(
+                    Triple("بدون HP", settings.classicNoHpMode, "opt_classic_no_hp") to { v: Boolean -> onUpdateSettings(settings.copy(classicNoHpMode = v)) },
+                    Triple("رویداد چالشی", settings.unexpectedEventsEnabled, "opt_unexpected_events") to { v: Boolean -> onUpdateSettings(settings.copy(unexpectedEventsEnabled = v)) },
+                    Triple("همراه هوشمند", settings.aiCompanionEnabled, "opt_companion") to { v: Boolean -> onUpdateSettings(settings.copy(aiCompanionEnabled = v)) },
+                    Triple("لرزش لمسی", settings.hapticEnabled, "opt_haptic") to { v: Boolean -> onUpdateSettings(settings.copy(hapticEnabled = v)) }
                 )
-                SettingSwitchRow(
-                    label = stringResource(R.string.options_unexpected_events),
-                    checked = settings.unexpectedEventsEnabled,
-                    onCheckedChange = { onUpdateSettings(settings.copy(unexpectedEventsEnabled = it)) },
-                    testTag = "opt_unexpected_events"
-                )
-                SettingSwitchRow(
-                    label = stringResource(R.string.options_double_jump),
-                    checked = settings.doubleJumpEnabled,
-                    onCheckedChange = { onUpdateSettings(settings.copy(doubleJumpEnabled = it)) },
-                    testTag = "opt_double_jump"
-                )
-                SettingSwitchRow(
-                    label = stringResource(R.string.options_magnet),
-                    checked = settings.coinMagnetEnabled,
-                    onCheckedChange = { onUpdateSettings(settings.copy(coinMagnetEnabled = it)) },
-                    testTag = "opt_magnet"
-                )
-                SettingSwitchRow(
-                    label = stringResource(R.string.options_shake),
-                    checked = settings.screenShakeEnabled,
-                    onCheckedChange = { onUpdateSettings(settings.copy(screenShakeEnabled = it)) },
-                    testTag = "opt_shake"
-                )
-                SettingSwitchRow(
-                    label = stringResource(R.string.options_dmg_numbers),
-                    checked = settings.damageNumbersEnabled,
-                    onCheckedChange = { onUpdateSettings(settings.copy(damageNumbersEnabled = it)) },
-                    testTag = "opt_dmg_numbers"
-                )
-                SettingSwitchRow(
-                    label = stringResource(R.string.options_weather),
-                    checked = settings.weatherEnabled,
-                    onCheckedChange = { onUpdateSettings(settings.copy(weatherEnabled = it)) },
-                    testTag = "opt_weather"
-                )
-                SettingSwitchRow(
-                    label = stringResource(R.string.options_music),
-                    checked = settings.musicEnabled,
-                    onCheckedChange = { onUpdateSettings(settings.copy(musicEnabled = it)) },
-                    testTag = "opt_music"
-                )
-                SettingSwitchRow(
-                    label = stringResource(R.string.options_sfx),
-                    checked = settings.sfxEnabled,
-                    onCheckedChange = { onUpdateSettings(settings.copy(sfxEnabled = it)) },
-                    testTag = "opt_sfx"
-                )
-                SettingSwitchRow(
-                    label = stringResource(R.string.options_tts),
-                    checked = settings.ttsEnabled,
-                    onCheckedChange = { onUpdateSettings(settings.copy(ttsEnabled = it)) },
-                    testTag = "opt_tts"
-                )
-                SettingSwitchRow(
-                    label = stringResource(R.string.options_companion),
-                    checked = settings.aiCompanionEnabled,
-                    onCheckedChange = { onUpdateSettings(settings.copy(aiCompanionEnabled = it)) },
-                    testTag = "opt_companion"
-                )
-                SettingSwitchRow(
-                    label = stringResource(R.string.options_haptic),
-                    checked = settings.hapticEnabled,
-                    onCheckedChange = { onUpdateSettings(settings.copy(hapticEnabled = it)) },
-                    testTag = "opt_haptic"
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    quickToggles.chunked(2).forEach { pair ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            pair.forEach { (meta, onToggle) ->
+                                val (label, checked, tag) = meta
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (checked) NesPipeGreen.copy(alpha = 0.16f) else LobbyBgDeep)
+                                        .border(1.dp, if (checked) NesPipeGreen.copy(alpha = 0.72f) else LobbyBorderCrisp, RoundedCornerShape(10.dp))
+                                        .clickable { onToggle(!checked) }
+                                        .padding(horizontal = 10.dp)
+                                        .testTag(tag),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (checked) NesTextWhite else NesTextMuted,
+                                        fontSize = 9.5.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(9.dp)
+                                            .clip(CircleShape)
+                                            .background(if (checked) NesPipeGreen else Color(0xFF475569))
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Compact Audio Row + Slim Sliders
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val audioToggles = listOf(
+                        Triple("موسیقی", settings.musicEnabled, "opt_music") to { v: Boolean -> onUpdateSettings(settings.copy(musicEnabled = v)) },
+                        Triple("افکت", settings.sfxEnabled, "opt_sfx") to { v: Boolean -> onUpdateSettings(settings.copy(sfxEnabled = v)) },
+                        Triple("دوبله", settings.ttsEnabled, "opt_tts") to { v: Boolean -> onUpdateSettings(settings.copy(ttsEnabled = v)) }
+                    )
+                    audioToggles.forEach { (meta, onToggle) ->
+                        val (label, checked, tag) = meta
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (checked) NesGold.copy(alpha = 0.18f) else LobbyBgDeep)
+                                .border(1.dp, if (checked) NesGold.copy(alpha = 0.72f) else LobbyBorderCrisp, RoundedCornerShape(10.dp))
+                                .clickable { onToggle(!checked) }
+                                .testTag(tag),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (checked) NesGold else NesTextMuted,
+                                fontSize = 10.sp,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
                 VolumeSliderRow(
-                    label = "بلندی موسیقی (${(settings.musicVolume * 100).toInt()}%)",
+                    label = "موسیقی ${(settings.musicVolume * 100).toInt()}%",
                     value = settings.musicVolume,
                     onValueChange = { onUpdateSettings(settings.copy(musicVolume = it)) },
                     testTag = "slider_music_volume"
                 )
                 VolumeSliderRow(
-                    label = "بلندی افکت صوتی (${(settings.sfxVolume * 100).toInt()}%)",
+                    label = "افکت ${(settings.sfxVolume * 100).toInt()}%",
                     value = settings.sfxVolume,
                     onValueChange = { onUpdateSettings(settings.copy(sfxVolume = it)) },
                     testTag = "slider_sfx_volume"
-                )
-                VolumeSliderRow(
-                    label = "بلندی دوبله فارسی (${(settings.voiceVolume * 100).toInt()}%)",
-                    value = settings.voiceVolume,
-                    onValueChange = { onUpdateSettings(settings.copy(voiceVolume = it)) },
-                    testTag = "slider_voice_volume"
                 )
 
                 Button(
@@ -2343,15 +2210,24 @@ private fun VolumeSliderRow(
     onValueChange: (Float) -> Unit,
     testTag: String
 ) {
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(10.dp))
             .background(LobbyBgDeep)
-            .border(1.dp, LobbyBorderCrisp, RoundedCornerShape(14.dp))
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .border(1.dp, LobbyBorderCrisp, RoundedCornerShape(10.dp))
+            .padding(horizontal = 10.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = NesTextWhite, fontSize = 10.sp)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = NesTextWhite,
+            fontSize = 9.5.sp,
+            maxLines = 1,
+            modifier = Modifier.width(68.dp)
+        )
         Slider(
             value = value,
             onValueChange = onValueChange,
@@ -2361,7 +2237,7 @@ private fun VolumeSliderRow(
                 activeTrackColor = NesPipeGreen,
                 inactiveTrackColor = LobbySurfaceHigh
             ),
-            modifier = Modifier.testTag(testTag)
+            modifier = Modifier.weight(1f).testTag(testTag)
         )
     }
 }

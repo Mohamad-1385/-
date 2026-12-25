@@ -65,7 +65,7 @@ internal object RandomEventSystem {
                 if (engine.eventSpawnTimer <= 0f && engine.bossProjectiles.size < 8) {
                     engine.eventSpawnTimer = 0.58f
                     val dropX = (engine.mario.x - 40f + Random.nextFloat() * 140f)
-                        .coerceIn(engine.cameraX + 12f, engine.cameraX + engine.viewportWidthPx - 12f)
+                        .safeCoerceIn(engine.cameraX + 12f, engine.cameraX + engine.viewportWidthPx.coerceAtLeast(36f) - 12f)
                     engine.bossProjectiles += BossProjectileEntity(
                         id = engine.allocId(),
                         kind = BossProjectileKind.ROCK,
@@ -83,7 +83,7 @@ internal object RandomEventSystem {
                 if (engine.eventSpawnTimer <= 0f && engine.bossProjectiles.size < 8) {
                     engine.eventSpawnTimer = 0.68f
                     val strikeX = (engine.mario.x - 24f + Random.nextFloat() * 110f)
-                        .coerceIn(engine.cameraX + 16f, engine.cameraX + engine.viewportWidthPx - 16f)
+                        .safeCoerceIn(engine.cameraX + 16f, engine.cameraX + engine.viewportWidthPx.coerceAtLeast(48f) - 16f)
                     engine.lightningArcs += LightningArcEffect(
                         listOf(strikeX to 0f, strikeX + 6f to 70f, strikeX - 4f to 140f, strikeX to 208f)
                     )
@@ -155,7 +155,7 @@ internal object RandomEventSystem {
             DynamicEventType.ENEMY_HORDE -> {
                 val types = listOf(EnemyType.FAST_RUNNER, EnemyType.SHADOW_ASSASSIN, EnemyType.MINI_DRAGON)
                 for (i in 0 until 3) {
-                    val sx = (m.x + 88f + i * 26f).coerceIn(24f, maxX)
+                    val sx = (m.x + 88f + i * 26f).safeCoerceIn(24f, maxX)
                     val et = types[i % types.size]
                     engine.activeArea.enemies += EnemyEntity(
                         id = engine.allocId(),
@@ -172,7 +172,7 @@ internal object RandomEventSystem {
             }
             DynamicEventType.PIPE_AMBUSH -> {
                 for (off in listOf(-48f, 64f)) {
-                    val sx = (m.x + off).coerceIn(24f, maxX)
+                    val sx = (m.x + off).safeCoerceIn(24f, maxX)
                     engine.activeArea.enemies += EnemyEntity(
                         id = engine.allocId(),
                         type = EnemyType.BOMB_OMB,
@@ -216,7 +216,7 @@ internal object RandomEventSystem {
             }
             DynamicEventType.SURPRISE_MINIBOSS -> {
                 if (engine.getActiveBoss() == null) {
-                    val sx = (m.x + 92f).coerceIn(32f, maxX)
+                    val sx = (m.x + 92f).safeCoerceIn(32f, maxX)
                     val hp = (6 * engine.difficulty.bossHpMult).toInt().coerceAtLeast(4)
                     engine.activeArea.enemies += EnemyEntity(
                         id = engine.allocId(),

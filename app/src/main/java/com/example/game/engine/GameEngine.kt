@@ -13,6 +13,12 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 
+internal fun Float.safeCoerceIn(boundA: Float, boundB: Float): Float {
+    val lo = minOf(boundA, boundB)
+    val hi = maxOf(boundA, boundB)
+    return if (this < lo) lo else if (this > hi) hi else this
+}
+
 class GameEngine(
     internal val audio: ChiptuneEngine,
     private val onTopScoreChanged: (Int) -> Unit,
@@ -181,15 +187,17 @@ class GameEngine(
 
     private fun computeBossArenaBounds(boss: EnemyEntity): Pair<Float, Float> {
         val worldW = activeArea.widthTiles * TILE_SIZE
+        val bMin = minOf(boss.minX, boss.maxX)
+        val bMax = maxOf(boss.minX, boss.maxX)
         val rightX = if (!boss.type.isMiniBoss() && activeArea.bossArenaStopX != null) {
-            activeArea.bossArenaStopX!!.coerceAtMost(worldW)
+            activeArea.bossArenaStopX!!.safeCoerceIn(boss.width + 64f, worldW)
         } else {
-            val baseRight = if (boss.maxX > boss.minX) boss.maxX + boss.width + 26f else boss.x + boss.width + 96f
-            baseRight.coerceAtMost(worldW)
+            val baseRight = if (bMax > bMin) bMax + boss.width + 26f else boss.x + boss.width + 96f
+            baseRight.safeCoerceIn(boss.width + 96f, worldW)
         }
-        val rawLeft = if (boss.minX > 0f) boss.minX - 30f else rightX - 240f
+        val rawLeft = if (bMin > 0f) bMin - 30f else rightX - 240f
         val leftX = rawLeft.coerceAtLeast(0f).coerceAtMost((rightX - 160f).coerceAtLeast(0f))
-        return leftX to rightX
+        return minOf(leftX, rightX) to maxOf(leftX, rightX)
     }
 
     private fun updateBossArenaLock(activeBoss: EnemyEntity?) {
@@ -202,6 +210,11 @@ class GameEngine(
                 bossArenaLockedId = null
                 addPopup("عرصه باز شد!", mario.x, mario.y - 16f, 0xFF34D399L)
                 audio.playSfx(SfxType.CHECKPOINT)
+            } else {
+                // Keep locked boss strictly inside its arena so it never leaves camera reach
+                val minBossX = (bossArenaLeftX + 4f).coerceAtMost((bossArenaRightX - lockedBoss.width - 4f).coerceAtLeast(0f))
+                val maxBossX = (bossArenaRightX - lockedBoss.width - 4f).coerceAtLeast(minBossX)
+                lockedBoss.x = lockedBoss.x.safeCoerceIn(minBossX, maxBossX)
             }
             return
         }
@@ -212,6 +225,9 @@ class GameEngine(
             bossArenaLockedId = activeBoss.id
             bossArenaLeftX = leftX
             bossArenaRightX = rightX
+            val minBossX = (leftX + 4f).coerceAtMost((rightX - activeBoss.width - 4f).coerceAtLeast(0f))
+            val maxBossX = (rightX - activeBoss.width - 4f).coerceAtLeast(minBossX)
+            activeBoss.x = activeBoss.x.safeCoerceIn(minBossX, maxBossX)
             addPopup("عرصه قفل شد!", mario.x, mario.y - 18f, 0xFFEF4444L)
             audio.playSfx(SfxType.DANGER_ALERT)
         }
@@ -998,7 +1014,7 @@ class GameEngine(
         if (stopTile <= 28) return
         var tx = 26
         var toggle = 0
-        while (tx < stopTile) {
+        while (tx < stopTile && tx in area.grid.indices) {
             var groundY = -1
             for (y in 8 until WORLD_HEIGHT_TILES) {
                 val t = area.grid[tx][y].type
@@ -1289,10 +1305,48 @@ class GameEngine(
 
         if (checkPipeWarp(input)) return
 
-        val targetCam = mario.x - viewportWidthPx * 0.40f
         val maxCam = (activeArea.widthTiles * TILE_SIZE - viewportWidthPx).coerceAtLeast(0f)
-        if (targetCam > cameraX) {
-            cameraX = targetCam.coerceAtMost(maxCam)
+        val activeBossBeforeCam = getActiveBoss()
+        if (activeBossBeforeCam != null && bossAnnouncedId != activeBossBeforeCam.id) {
+            bossAnnouncedId = activeBossBeforeCam.id
+            bossReinforceMask = 0
+            bossReinforceTimer = 0f
+            triggerDialogue(VoiceCue.BOSS_APPEAR, activeBossBeforeCam.bossTitle.ifBlank { "باس وارد نبرد شد!" })
+            if (settings.musicEnabled) {
+                audio.setMusic(activeArea.theme, starActive = mario.starTimer > 0f, bossActive = true)
+            }
+        }
+        updateBossArenaLock(activeBossBeforeCam)
+        val activeBoss = getActiveBoss()
+        val lockedArena = getBossArenaBounds()
+        if (lockedArena != null) {
+            val (lockLeft, lockRight) = lockedArena
+            val arenaW = lockRight - lockLeft
+            val desiredCam = if (arenaW <= viewportWidthPx) {
+                ((lockLeft + lockRight) * 0.5f - viewportWidthPx * 0.5f).safeCoerceIn(0f, maxCam)
+            } else {
+                val maxArenaCam = (lockRight - viewportWidthPx).coerceAtLeast(lockLeft)
+                val centerBias = if (activeBoss != null) (mario.x * 0.65f + (activeBoss.x + activeBoss.width * 0.5f) * 0.35f) else mario.x
+                (centerBias - viewportWidthPx * 0.5f).safeCoerceIn(lockLeft, maxArenaCam).safeCoerceIn(0f, maxCam)
+            }
+            if (abs(desiredCam - cameraX) > viewportWidthPx * 0.75f || abs(desiredCam - cameraX) < 0.75f) {
+                cameraX = desiredCam
+            } else {
+                cameraX += (desiredCam - cameraX) * (dt * 7.5f).coerceAtMost(1f)
+            }
+        } else {
+            val targetCam = (mario.x - viewportWidthPx * 0.40f).safeCoerceIn(0f, maxCam)
+            if (activeBoss != null && activeBoss.x < cameraX + 12f) {
+                // Smoothly pull camera left so a player never gets stranded from a visible boss
+                val revealCam = (activeBoss.x - 24f).safeCoerceIn(0f, maxCam)
+                if (abs(revealCam - cameraX) > viewportWidthPx * 0.75f) {
+                    cameraX = revealCam
+                } else {
+                    cameraX += (revealCam - cameraX) * (dt * 6f).coerceAtMost(1f)
+                }
+            } else if (targetCam > cameraX) {
+                cameraX = targetCam.coerceAtMost(maxCam)
+            }
         }
 
         if (mario.y > WORLD_HEIGHT_PX + 12f) {
@@ -1300,18 +1354,7 @@ class GameEngine(
             return
         }
 
-        // Boss announce, unexpected reinforcements & parachute supply
-        val activeBoss = getActiveBoss()
-        if (activeBoss != null && bossAnnouncedId != activeBoss.id) {
-            bossAnnouncedId = activeBoss.id
-            bossReinforceMask = 0
-            bossReinforceTimer = 0f
-            triggerDialogue(VoiceCue.BOSS_APPEAR, activeBoss.bossTitle.ifBlank { "باس وارد نبرد شد!" })
-            if (settings.musicEnabled) {
-                audio.setMusic(activeArea.theme, starActive = mario.starTimer > 0f, bossActive = true)
-            }
-        }
-        updateBossArenaLock(activeBoss)
+        // Boss unexpected reinforcements & parachute supply
         if (activeBoss != null) {
             updateBossReinforcements(dt, activeBoss)
         }
@@ -1319,7 +1362,8 @@ class GameEngine(
             bossSupplyTimer += dt
             if (bossSupplyTimer >= 7.5f && activeArea.items.none { it.type == ItemType.SUPER_MUSHROOM || it.type == ItemType.AMMO_CRATE }) {
                 bossSupplyTimer = 0f
-                val dropX = (mario.x + 28f).coerceAtMost((activeArea.bossArenaStopX ?: (mario.x + 40f)) - 24f)
+                val maxDropX = ((activeArea.bossArenaStopX ?: (mario.x + 40f)) - 24f).coerceAtLeast(24f)
+                val dropX = (mario.x + 28f).safeCoerceIn(cameraX + 16f, maxDropX)
                 val dropType = if (!mario.hasAk47) ItemType.SUPER_MUSHROOM else ItemType.AMMO_CRATE
                 activeArea.items += ItemEntity(
                     id = allocId(), type = dropType, x = dropX, y = 2.5f * TILE_SIZE, vx = 20f, vy = 32f, parachute = true
@@ -1524,7 +1568,7 @@ class GameEngine(
         val tx = if (mario.facingRight) mario.x + mario.width else mario.x - 42f
         val tw = 42f
         val ty = mario.y + 4f
-        for (e in activeArea.enemies) {
+        for (e in activeArea.enemies.toList()) {
             if (e.dead || e.type.isBoss() || e.type == EnemyType.PODOBOO) continue
             if (aabbOverlap(tx, ty, tw, 16f, e.x, e.y, e.width, e.height)) {
                 e.dead = true
@@ -1660,7 +1704,7 @@ class GameEngine(
                 0xFFD97706L, 3.2f, 0.35f, 0.35f
             )
         }
-        for (e in activeArea.enemies) {
+        for (e in activeArea.enemies.toList()) {
             if (e.dead || e.state == EnemyState.FLIPPED_DYING || e.state == EnemyState.SQUISHED) continue
             if (e.type == EnemyType.PODOBOO) continue
             val ex = e.x + e.width * 0.5f
@@ -1692,25 +1736,21 @@ class GameEngine(
             y = mario.y + 4f, vx = dir * 270f, facingRight = mario.facingRight
         )
 
-        val bfIter = bowserFires.iterator()
-        while (bfIter.hasNext()) {
-            val bf = bfIter.next()
+        for (bf in bowserFires.toList()) {
             if (aabbOverlap(slashX, slashY, slashW, slashH, bf.x, bf.y, 18f, 10f)) {
                 spawnImpactSparks(bf.x + 8f, bf.y + 4f, 0xFF38BDF8L)
-                bfIter.remove()
+                bowserFires.remove(bf)
             }
         }
-        val bpIter = bossProjectiles.iterator()
-        while (bpIter.hasNext()) {
-            val bp = bpIter.next()
+        for (bp in bossProjectiles.toList()) {
             if (aabbOverlap(slashX, slashY, slashW, slashH, bp.x, bp.y, bp.damageWidth, bp.damageHeight)) {
                 spawnImpactSparks(bp.x, bp.y, 0xFF38BDF8L)
-                bpIter.remove()
+                bossProjectiles.remove(bp)
             }
         }
         checkBulletTntHit(slashX, slashY, slashW, slashH)
 
-        for (e in activeArea.enemies) {
+        for (e in activeArea.enemies.toList()) {
             if (e.dead || !e.active || e.state == EnemyState.FLIPPED_DYING || e.state == EnemyState.SQUISHED) continue
             if (e.type == EnemyType.PODOBOO) continue
             if (aabbOverlap(slashX, slashY, slashW, slashH, e.x, e.y, e.width, e.height)) {
@@ -1736,7 +1776,7 @@ class GameEngine(
                 if (hit) spawnImpactSparks(bx, by, 0xFF2DD4BFL)
                 hit
             }
-            for (e in activeArea.enemies) {
+            for (e in activeArea.enemies.toList()) {
                 if (e.dead || !e.active || e.state == EnemyState.FLIPPED_DYING || e.state == EnemyState.SQUISHED) continue
                 if (e.type == EnemyType.PODOBOO) continue
                 if (aabbOverlap(bx - 7f, by - 7f, 14f, 14f, e.x, e.y, e.width, e.height)) {
@@ -2171,13 +2211,15 @@ class GameEngine(
                 listOf(EnemyType.MAGMA_SLIME, EnemyType.BONE_NECROMANCER, EnemyType.VOLT_SPHERE, EnemyType.CRYSTAL_PRISM)
             else -> listOf(EnemyType.GOOMBA, EnemyType.FAST_RUNNER, EnemyType.ARMORED_KOOPA)
         }
-        val minArenaX = (boss.minX + 16f).coerceAtLeast(16f)
-        val maxArenaX = (boss.maxX - 16f).coerceAtMost((activeArea.widthTiles - 3) * TILE_SIZE)
+        val rawMin = (minOf(boss.minX, boss.maxX) + 16f).coerceAtLeast(16f)
+        val rawMax = (maxOf(boss.minX, boss.maxX) - 16f).coerceAtMost((activeArea.widthTiles - 3) * TILE_SIZE)
+        val minArenaX = minOf(rawMin, rawMax).coerceAtLeast(16f)
+        val maxArenaX = maxOf(rawMin, rawMax).coerceAtLeast(minArenaX)
         for (i in 0 until allowed) {
             val offset = if (i % 2 == 0) -42f else 42f
-            val sx = (boss.x + offset).coerceIn(minArenaX, maxArenaX)
+            val sx = (boss.x + offset).safeCoerceIn(minArenaX, maxArenaX)
             val sy = (boss.y - 8f).coerceAtLeast(4f * TILE_SIZE)
-            val eType = escortPool[(stage + i + boss.hp) % escortPool.size]
+            val eType = escortPool[((stage + i + boss.hp.coerceAtLeast(0)).coerceAtLeast(0)) % escortPool.size]
             activeArea.enemies += EnemyEntity(
                 id = allocId(),
                 type = eType,
@@ -2219,7 +2261,7 @@ class GameEngine(
             }
         }
 
-        for (e in activeArea.enemies) {
+        for (e in activeArea.enemies.toList()) {
             if (e.dead || e.type.isBoss() || e.type == EnemyType.PODOBOO || e.state == EnemyState.FLIPPED_DYING) continue
             if (abs((e.x + e.width * 0.5f) - cx) <= 48f && abs((e.y + e.height) - cy) <= 28f) {
                 applyEnemyDamage(e, 3, if (e.x >= cx) 75f else -75f, 0xFFFACC15L, false, ElementType.EARTH)
@@ -2453,7 +2495,7 @@ class GameEngine(
 
         val blockTopY = ty * TILE_SIZE
         val blockLeftX = tx * TILE_SIZE
-        for (e in activeArea.enemies) {
+        for (e in activeArea.enemies.toList()) {
             if (!e.dead && !e.type.isBoss() && e.state != EnemyState.FLIPPED_DYING &&
                 e.x + e.width > blockLeftX && e.x < blockLeftX + TILE_SIZE &&
                 abs((e.y + e.height) - blockTopY) <= 5f
@@ -2658,11 +2700,11 @@ class GameEngine(
             (progression.skillRanks[SkillNode.COIN_GREED] ?: 0) > 0 -> 58f
             else -> 0f
         }
-        val iter = activeArea.items.iterator()
-        while (iter.hasNext()) {
-            val item = iter.next()
+        val itemSnapshot = activeArea.items.toList()
+        val removedItems = mutableSetOf<Int>()
+        for (item in itemSnapshot) {
             if (item.collected) {
-                iter.remove()
+                removedItems += item.id
                 continue
             }
             if (item.emergeRemaining > 0f) {
@@ -2709,8 +2751,12 @@ class GameEngine(
 
             if (aabbOverlap(mario.x, mario.y, mario.width, mario.height, item.x + 1f, item.y + 1f, 14f, 14f)) {
                 item.collected = true
+                removedItems += item.id
                 handleItemPickup(item)
             }
+        }
+        if (removedItems.isNotEmpty()) {
+            activeArea.items.removeAll { it.id in removedItems || it.collected }
         }
     }
 
@@ -3324,9 +3370,9 @@ class GameEngine(
         }
     }
 
-    private fun spawnClusterBomblets(cx: Float, cy: Float, damage: Int) {
+    private fun spawnClusterBomblets(cx: Float, cy: Float, damage: Int, out: MutableList<BulletEntity>) {
         for (vxOff in listOf(-95f, 0f, 95f)) {
-            bullets += BulletEntity(
+            out += BulletEntity(
                 id = allocId(), x = cx, y = cy - 4f,
                 vx = vxOff, vy = -135f, gravity = 380f,
                 life = 0.42f, damage = (damage * 0.65f).toInt().coerceAtLeast(1),
@@ -3336,9 +3382,10 @@ class GameEngine(
     }
 
     private fun updateBullets(dt: Float) {
-        val iter = bullets.iterator()
-        while (iter.hasNext()) {
-            val b = iter.next()
+        val bulletSnapshot = bullets.toList()
+        val removedBulletIds = mutableSetOf<Int>()
+        val pendingBullets = mutableListOf<BulletEntity>()
+        for (b in bulletSnapshot) {
             val prevX = b.x
             val prevY = b.y
             b.vy += b.gravity * dt
@@ -3357,9 +3404,9 @@ class GameEngine(
                 if (b.kind == BulletKind.GRENADE || b.kind == BulletKind.CLUSTER_SHELL || b.explosiveRadius > 0f) {
                     val rad = if (b.explosiveRadius > 0f) b.explosiveRadius else 48f
                     triggerExplosion(b.x, b.y, radius = rad, baseDamage = b.damage, breakBricks = true, color = b.customColorArgb ?: 0xFFFB923CL)
-                    if (b.kind == BulletKind.CLUSTER_SHELL) spawnClusterBomblets(b.x, b.y, b.damage)
+                    if (b.kind == BulletKind.CLUSTER_SHELL) spawnClusterBomblets(b.x, b.y, b.damage, pendingBullets)
                 }
-                iter.remove()
+                removedBulletIds += b.id
                 continue
             }
 
@@ -3371,8 +3418,8 @@ class GameEngine(
                         (if (mario.explosiveBoostTimer > 0f) 1.3f else 1f)
                     val baseRad = if (b.explosiveRadius > 0f) b.explosiveRadius else 44f
                     triggerExplosion(b.x, b.y, radius = baseRad * mult, baseDamage = b.damage, breakBricks = true, color = b.customColorArgb ?: 0xFFFB923CL)
-                    if (b.kind == BulletKind.CLUSTER_SHELL) spawnClusterBomblets(b.x, b.y - 6f, b.damage)
-                    iter.remove()
+                    if (b.kind == BulletKind.CLUSTER_SHELL) spawnClusterBomblets(b.x, b.y - 6f, b.damage, pendingBullets)
+                    removedBulletIds += b.id
                     continue
                 } else if (b.bouncesRemaining > 0) {
                     b.bouncesRemaining--
@@ -3390,7 +3437,7 @@ class GameEngine(
                     continue
                 } else {
                     spawnImpactSparks(b.x, b.y, 0xFFFACC15L)
-                    iter.remove()
+                    removedBulletIds += b.id
                     continue
                 }
             }
@@ -3401,12 +3448,12 @@ class GameEngine(
             val segMaxY = maxOf(prevY, b.y) + 4f
 
             if (checkBulletTntHit(segMinX, segMinY, segMaxX - segMinX, segMaxY - segMinY)) {
-                iter.remove()
+                removedBulletIds += b.id
                 continue
             }
 
             var removeBullet = false
-            for (e in activeArea.enemies) {
+            for (e in activeArea.enemies.toList()) {
                 if (e.dead || !e.active || e.state == EnemyState.FLIPPED_DYING || e.state == EnemyState.SQUISHED) continue
                 if (e.type == EnemyType.PODOBOO) continue
                 if (b.hitEnemyIds.contains(e.id)) continue
@@ -3417,7 +3464,7 @@ class GameEngine(
                             (if (mario.explosiveBoostTimer > 0f) 1.3f else 1f)
                         val baseRad = if (b.explosiveRadius > 0f) b.explosiveRadius else 44f
                         triggerExplosion(b.x, b.y, radius = baseRad * mult, baseDamage = b.damage, breakBricks = true, color = b.customColorArgb ?: 0xFFFB923CL)
-                        if (b.kind == BulletKind.CLUSTER_SHELL) spawnClusterBomblets(b.x, b.y - 6f, b.damage)
+                        if (b.kind == BulletKind.CLUSTER_SHELL) spawnClusterBomblets(b.x, b.y - 6f, b.damage, pendingBullets)
                         removeBullet = true
                         break
                     }
@@ -3675,7 +3722,13 @@ class GameEngine(
                     }
                 }
             }
-            if (removeBullet) iter.remove()
+            if (removeBullet) removedBulletIds += b.id
+        }
+        if (removedBulletIds.isNotEmpty()) {
+            bullets.removeAll { it.id in removedBulletIds }
+        }
+        if (pendingBullets.isNotEmpty()) {
+            bullets.addAll(pendingBullets)
         }
     }
 
@@ -3720,7 +3773,7 @@ class GameEngine(
             }
         }
         if (baseDamage <= 0) return
-        for (e in activeArea.enemies) {
+        for (e in activeArea.enemies.toList()) {
             if (e.dead || !e.active || e.state == EnemyState.FLIPPED_DYING || e.state == EnemyState.SQUISHED) continue
             if (e.type == EnemyType.PODOBOO) continue
             val ex = e.x + e.width * 0.5f
@@ -3735,16 +3788,16 @@ class GameEngine(
     }
 
     private fun updateMagicProjectiles(dt: Float) {
-        val iter = magicProjectiles.iterator()
-        while (iter.hasNext()) {
-            val mp = iter.next()
+        val iterList = magicProjectiles.toList()
+        val removed = mutableSetOf<MagicProjectileEntity>()
+        for (mp in iterList) {
             mp.animTimer += dt
             mp.x += mp.vx * dt
             mp.y += mp.vy * dt
             mp.life -= dt
 
             if (mp.life <= 0f || mp.x < cameraX - 32f || mp.x > cameraX + viewportWidthPx + 48f) {
-                iter.remove()
+                removed += mp
                 continue
             }
 
@@ -3764,7 +3817,7 @@ class GameEngine(
             val boxW = if (mp.type == MagicType.WIND) 18f else 12f
             val boxH = if (mp.type == MagicType.WIND) 24f else 10f
             var removeSpell = false
-            for (e in activeArea.enemies) {
+            for (e in activeArea.enemies.toList()) {
                 if (e.dead || !e.active || e.state == EnemyState.FLIPPED_DYING || e.state == EnemyState.SQUISHED) continue
                 if (e.type == EnemyType.PODOBOO) continue
                 if (mp.hitEnemyIds.contains(e.id)) continue
@@ -3820,14 +3873,15 @@ class GameEngine(
                     }
                 }
             }
-            if (removeSpell) iter.remove()
+            if (removeSpell) removed += mp
         }
+        if (removed.isNotEmpty()) magicProjectiles.removeAll(removed)
     }
 
     private fun chainLightningFrom(sourceEnemy: EnemyEntity) {
         val pts = mutableListOf(Pair(sourceEnemy.x + sourceEnemy.width * 0.5f, sourceEnemy.y + sourceEnemy.height * 0.5f))
         var chains = 0
-        for (other in activeArea.enemies) {
+        for (other in activeArea.enemies.toList()) {
             if (other.id == sourceEnemy.id || other.dead || !other.active || other.type.isBoss() || other.type == EnemyType.PODOBOO) continue
             if (other.state == EnemyState.FLIPPED_DYING || other.state == EnemyState.SQUISHED) continue
             val ox = other.x + other.width * 0.5f
@@ -3845,14 +3899,14 @@ class GameEngine(
     }
 
     private fun updateGravityVortices(dt: Float) {
-        val iter = gravityVortices.iterator()
-        while (iter.hasNext()) {
-            val v = iter.next()
+        val vortexSnapshot = gravityVortices.toList()
+        val removedVortices = mutableSetOf<GravityVortexEntity>()
+        for (v in vortexSnapshot) {
             v.x += v.vx * dt
             v.y += v.vy * dt
             v.life -= dt
 
-            for (e in activeArea.enemies) {
+            for (e in activeArea.enemies.toList()) {
                 if (e.dead || !e.active || e.type == EnemyType.PODOBOO || e.state == EnemyState.FLIPPED_DYING) continue
                 val ex = e.x + e.width * 0.5f
                 val ey = e.y + e.height * 0.5f
@@ -3872,21 +3926,22 @@ class GameEngine(
 
             if (v.life <= 0f) {
                 triggerExplosion(v.x, v.y, radius = 48f, baseDamage = 3)
-                iter.remove()
+                removedVortices += v
             }
         }
+        if (removedVortices.isNotEmpty()) gravityVortices.removeAll(removedVortices)
     }
 
     private fun updateGroundHazards(dt: Float) {
-        val iter = groundHazards.iterator()
-        while (iter.hasNext()) {
-            val hz = iter.next()
+        val hzSnapshot = groundHazards.toList()
+        val deadHz = mutableSetOf<GroundHazardZone>()
+        for (hz in hzSnapshot) {
             hz.life -= dt
             if (hz.life <= 0f) {
-                iter.remove()
+                deadHz += hz
                 continue
             }
-            for (e in activeArea.enemies) {
+            for (e in activeArea.enemies.toList()) {
                 if (e.dead || !e.active || e.state == EnemyState.FLIPPED_DYING) continue
                 if (e.x + e.width > hz.x - hz.width * 0.5f && e.x < hz.x + hz.width * 0.5f && abs((e.y + e.height) - hz.y) < 18f) {
                     when (hz.kind) {
@@ -3897,19 +3952,20 @@ class GameEngine(
                 }
             }
         }
+        if (deadHz.isNotEmpty()) groundHazards.removeAll(deadHz)
     }
 
     private fun updateSwordWaves(dt: Float) {
-        val iter = swordWaves.iterator()
-        while (iter.hasNext()) {
-            val w = iter.next()
+        val waveSnapshot = swordWaves.toList()
+        val deadWaves = mutableSetOf<Int>()
+        for (w in waveSnapshot) {
             w.x += w.vx * dt
             w.life -= dt
             if (w.life <= 0f || w.x < cameraX - 24f || w.x > cameraX + viewportWidthPx + 40f) {
-                iter.remove()
+                deadWaves += w.id
                 continue
             }
-            for (e in activeArea.enemies) {
+            for (e in activeArea.enemies.toList()) {
                 if (e.dead || !e.active || e.type == EnemyType.PODOBOO || e.state == EnemyState.FLIPPED_DYING || e.state == EnemyState.SQUISHED) continue
                 if (e.id in w.hitEnemyIds) continue
                 if (aabbOverlap(w.x, w.y, 12f, 20f, e.x, e.y, e.width, e.height)) {
@@ -3919,26 +3975,29 @@ class GameEngine(
                 }
             }
         }
+        if (deadWaves.isNotEmpty()) swordWaves.removeAll { it.id in deadWaves }
     }
 
     private fun updateBossProjectiles(dt: Float) {
-        val iter = bossProjectiles.iterator()
-        while (iter.hasNext()) {
-            val p = iter.next()
+        val bpSnapshot = bossProjectiles.toList()
+        val deadBp = mutableSetOf<Int>()
+        for (p in bpSnapshot) {
             p.animTimer += dt
             p.vy += p.gravity * dt
             p.x += p.vx * dt
             p.y += p.vy * dt
             if (p.y > WORLD_HEIGHT_PX + 16f || p.x < cameraX - 32f || p.x > cameraX + viewportWidthPx + 64f) {
-                iter.remove()
+                deadBp += p.id
                 continue
             }
             if (aabbOverlap(mario.x + 1f, mario.y + 1f, mario.width - 2f, mario.height - 2f, p.x, p.y, p.damageWidth, p.damageHeight)) {
-                iter.remove()
+                deadBp += p.id
+                if (deadBp.isNotEmpty()) bossProjectiles.removeAll { it.id in deadBp }
                 damageMario()
                 if (phase != GamePhase.PLAYING) return
             }
         }
+        if (deadBp.isNotEmpty()) bossProjectiles.removeAll { it.id in deadBp }
     }
 
     internal fun spawnImpactSparks(x: Float, y: Float, colorArgb: Long) {
@@ -3951,17 +4010,17 @@ class GameEngine(
     }
 
     private fun updateFireballs(dt: Float) {
-        val iter = fireballs.iterator()
-        while (iter.hasNext()) {
-            val fb = iter.next()
+        val fbSnapshot = fireballs.toList()
+        val deadFb = mutableSetOf<FireballEntity>()
+        for (fb in fbSnapshot) {
             fb.animTimer += dt
             if (fb.explodingTimer > 0f) {
                 fb.explodingTimer -= dt
-                if (fb.explodingTimer <= 0f) iter.remove()
+                if (fb.explodingTimer <= 0f) deadFb += fb
                 continue
             }
             if (!fb.alive || fb.x < cameraX - 16f || fb.x > cameraX + viewportWidthPx + 32f || fb.y > WORLD_HEIGHT_PX + 16f) {
-                iter.remove()
+                deadFb += fb
                 continue
             }
 
@@ -3982,7 +4041,7 @@ class GameEngine(
                 fb.vy = -165f
             }
 
-            for (e in activeArea.enemies) {
+            for (e in activeArea.enemies.toList()) {
                 if (e.dead || !e.active || e.state == EnemyState.FLIPPED_DYING || e.state == EnemyState.SQUISHED) continue
                 if (e.type == EnemyType.PODOBOO) continue
                 if (aabbOverlap(fb.x, fb.y, 8f, 8f, e.x, e.y, e.width, e.height)) {
@@ -4005,16 +4064,13 @@ class GameEngine(
                 }
             }
         }
+        if (deadFb.isNotEmpty()) fireballs.removeAll(deadFb)
     }
 
     private fun updateEnemies(dt: Float) {
-        val iter = activeArea.enemies.iterator()
-        while (iter.hasNext()) {
-            val e = iter.next()
-            if (e.dead) {
-                iter.remove()
-                continue
-            }
+        val enemySnapshot = activeArea.enemies.toList()
+        for (e in enemySnapshot) {
+            if (e.dead) continue
             if (e.bossHurtCooldown > 0f) e.bossHurtCooldown = (e.bossHurtCooldown - dt).coerceAtLeast(0f)
             if (e.spawnShieldTimer > 0f) e.spawnShieldTimer = (e.spawnShieldTimer - dt).coerceAtLeast(0f)
             if (!e.active) {
@@ -4063,7 +4119,7 @@ class GameEngine(
             }
 
             if (e.state == EnemyState.SHELL_MOVING) {
-                for (other in activeArea.enemies) {
+                for (other in enemySnapshot) {
                     if (other.id == e.id || other.dead || !other.active) continue
                     if (other.state == EnemyState.FLIPPED_DYING || other.state == EnemyState.SQUISHED) continue
                     if (other.type == EnemyType.PODOBOO || other.type.isBoss()) continue
@@ -4084,9 +4140,10 @@ class GameEngine(
             }
             if (aabbOverlap(mario.x + 1f, mario.y + 1f, mario.width - 2f, mario.height - 2f, e.x + 1f, e.y + 1f, e.width - 2f, e.height - 2f)) {
                 handleMarioEnemyContact(e)
-                if (phase != GamePhase.PLAYING) return
+                if (phase != GamePhase.PLAYING) break
             }
         }
+        activeArea.enemies.removeAll { it.dead }
     }
 
     internal fun updateClassicEnemyOrBoss(e: EnemyEntity, dt: Float) {
@@ -4933,23 +4990,24 @@ class GameEngine(
     }
 
     private fun updateBowserFires(dt: Float) {
-        val iter = bowserFires.iterator()
-        while (iter.hasNext()) {
-            val bf = iter.next()
+        val bfSnapshot = bowserFires.toList()
+        val deadBf = mutableSetOf<BowserFireEntity>()
+        for (bf in bfSnapshot) {
             bf.animTimer += dt
             bf.x += bf.vx * dt
             if (abs(bf.y - bf.targetY) > 1f) {
                 bf.y += kotlin.math.sign(bf.targetY - bf.y) * 35f * dt
             }
             if (bf.x < cameraX - 32f || bf.x > cameraX + viewportWidthPx + 64f) {
-                iter.remove()
+                deadBf += bf
                 continue
             }
             if (aabbOverlap(mario.x + 2f, mario.y + 2f, mario.width - 4f, mario.height - 4f, bf.x + 2f, bf.y + 2f, 16f, 6f)) {
                 damageMario()
-                if (phase != GamePhase.PLAYING) return
+                if (phase != GamePhase.PLAYING) break
             }
         }
+        if (deadBf.isNotEmpty()) bowserFires.removeAll(deadBf)
     }
 
     private fun damageMario() {

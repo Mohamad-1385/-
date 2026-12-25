@@ -28,6 +28,7 @@ import androidx.core.content.res.ResourcesCompat
 import com.example.R
 import com.example.game.engine.GameEngine
 import com.example.game.model.*
+import com.example.game.sprites.ClassicHdWeaponSprites
 import com.example.game.sprites.PixelArtAssets
 import kotlin.math.abs
 import kotlin.math.cos
@@ -58,8 +59,15 @@ fun GameCanvas(
         @Suppress("UNUSED_EXPRESSION")
         renderTick
 
-        val scale = size.height / WORLD_HEIGHT_PX
+        val minVisibleWorldW = 280f
+        val heightScale = size.height / WORLD_HEIGHT_PX
+        val widthScale = size.width / minVisibleWorldW
+        val scale = minOf(heightScale, widthScale)
         val worldViewportW = size.width / scale
+        val visibleWorldH = size.height / scale
+        val worldTopOffset = if (visibleWorldH > WORLD_HEIGHT_PX + 1f) {
+            (visibleWorldH - WORLD_HEIGHT_PX) * 0.42f
+        } else 0f
         onViewportWorldWidthChanged(worldViewportW)
 
         val area = engine.activeArea
@@ -104,13 +112,44 @@ fun GameCanvas(
         }
         drawRect(brush = skyBrush, size = size)
 
+        // Seamless lower bedrock backdrop in tall portrait fullscreen so controls sit on a cohesive ground deck
+        if (worldTopOffset > 0f) {
+            val floorStartPx = (worldTopOffset + WORLD_HEIGHT_PX - 2f) * scale
+            val groundBaseTop = when (area.theme) {
+                LevelTheme.UNDERGROUND, LevelTheme.DARK_CAVES, LevelTheme.BONE_GRAVEYARD,
+                LevelTheme.GRAVITY_RIFT, LevelTheme.NEON_CYBERGRID -> Color(0xFF0B1120)
+                LevelTheme.CASTLE, LevelTheme.FIRE_LAND, LevelTheme.MAGMA_FACTORY,
+                LevelTheme.OBSIDIAN_CITADEL, LevelTheme.OMEGA_THRONE -> Color(0xFF1E0B0B)
+                LevelTheme.ICE, LevelTheme.CRYSTAL_ABYSS -> Color(0xFF0C243A)
+                LevelTheme.DESERT, LevelTheme.GOLDEN_MIRAGE, LevelTheme.ANCIENT_WORLD -> Color(0xFF2D1908)
+                LevelTheme.FOREST, LevelTheme.TOXIC_JUNGLE, LevelTheme.HAUNTED_OCEAN -> Color(0xFF082117)
+                else -> Color(0xFF141B29)
+            }
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(groundBaseTop.copy(alpha = 0.92f), Color(0xFF050811)),
+                    startY = floorStartPx,
+                    endY = size.height
+                ),
+                topLeft = Offset(0f, floorStartPx),
+                size = Size(size.width, (size.height - floorStartPx).coerceAtLeast(0f))
+            )
+            // Subtle crisp ground divider highlight separating gameplay floor from translucent control zone
+            drawLine(
+                color = Color(0x5594A3B8),
+                start = Offset(0f, floorStartPx),
+                end = Offset(size.width, floorStartPx),
+                strokeWidth = 2f
+            )
+        }
+
         if (engine.slowMoTimer > 0f) {
             drawRect(color = Color(0x2838BDF8), size = size)
         }
 
         withTransform({
             scale(scaleX = scale, scaleY = scale, pivot = Offset.Zero)
-            translate(left = -camX + engine.screenShakeX, top = engine.screenShakeY)
+            translate(left = -camX + engine.screenShakeX, top = worldTopOffset + engine.screenShakeY)
         }) {
             // 2. Parallax Distant Mountains / Cavern Pillars
             drawParallaxBackdrop(area.theme, engine.world, camX, worldViewportW)
@@ -1582,28 +1621,29 @@ private fun DrawScope.drawPlayerWithWeapon(engine: GameEngine, animT: Float) {
                 muzzleFlash = m.muzzleFlashTimer > 0f
             )
         } else {
-            val gunPair = PixelArtAssets.weaponFor(m.weaponType, m.akLevel)
-            val gunBmp = if (m.facingRight) gunPair.right else gunPair.left
+            val pair = ClassicHdWeaponSprites.forWeapon(m.weaponType, m.akLevel.coerceAtLeast(1))
+            val bmp = if (m.facingRight) pair.right else pair.left
             val gunW = when (m.weaponType) {
-                WeaponType.CALIBER, WeaponType.RPG, WeaponType.MINIGUN, WeaponType.RAILGUN -> 24f
-                else -> 21f
+                WeaponType.CALIBER, WeaponType.RPG, WeaponType.MINIGUN, WeaponType.RAILGUN, WeaponType.LASER -> 26f
+                WeaponType.HEAVY_PISTOL, WeaponType.UZI -> 20f
+                else -> 24f
             }
-            val gunH = (gunW * gunBmp.height.toFloat() / gunBmp.width.coerceAtLeast(1).toFloat()).coerceIn(7.5f, 15f)
-            val gunX = if (m.facingRight) m.x + 2f + recoilShift else m.x - (gunW - 10f) + recoilShift
-            val gunY = m.y + (if (isBig) 10f else 4f) - (gunH - 8.5f) * 0.5f
-            drawSprite(gunBmp, gunX, gunY, gunW, gunH)
-
+            val gunH = 11.5f
+            val gunX = if (m.facingRight) m.x + 1.5f + recoilShift else m.x - (gunW - 11.5f) + recoilShift
+            val gunY = m.y + (if (isBig) 9f else 3f)
+            drawImage(
+                image = bmp,
+                srcOffset = IntOffset.Zero,
+                srcSize = IntSize(bmp.width, bmp.height),
+                dstOffset = IntOffset(gunX.roundToInt(), gunY.roundToInt()),
+                dstSize = IntSize(gunW.roundToInt(), gunH.roundToInt()),
+                filterQuality = FilterQuality.High
+            )
             if (m.muzzleFlashTimer > 0f) {
-                val flashX = if (m.facingRight) gunX + gunW - 1f else gunX - 9f
-                val flashY = gunY - 1f
-                val flashBmp = if (m.facingRight) PixelArtAssets.muzzleFlash.right else PixelArtAssets.muzzleFlash.left
-                val glowColor = Color(m.weaponType.accentArgb).copy(alpha = 0.45f)
-                drawCircle(
-                    color = glowColor,
-                    radius = if (m.akLevel >= 3 || m.weaponType == WeaponType.RPG) 10.5f else 9f,
-                    center = Offset(flashX + 5f, flashY + 4.5f)
-                )
-                drawSprite(flashBmp, flashX, flashY, 10f, 9f)
+                val fx = if (m.facingRight) gunX + gunW + 1f else gunX - 1f
+                val fy = gunY + 4.8f
+                drawCircle(Color(0xFFFACC15), radius = 4.2f, center = Offset(fx, fy))
+                drawCircle(Color.White, radius = 2.0f, center = Offset(fx, fy))
             }
         }
     }

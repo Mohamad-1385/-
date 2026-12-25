@@ -72,6 +72,7 @@ import com.example.game.model.TOTAL_STORY_STAGES
 import com.example.game.model.WeaponCatalog
 import com.example.game.model.WeaponRarity
 import com.example.game.model.WeaponType
+import com.example.game.sprites.ClassicHdWeaponSprites
 import com.example.game.sprites.PixelArtAssets
 import com.example.ui.theme.LobbyBgDeep
 import com.example.ui.theme.LobbyBorderCrisp
@@ -562,11 +563,10 @@ fun ArsenalUpgradeDialog(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Image(
-                                    bitmap = PixelArtAssets.weaponFor(wt, entry.level).right,
+                                    bitmap = ClassicHdWeaponSprites.forWeapon(wt, entry.level).right,
                                     contentDescription = wt.persianName,
-                                    contentScale = ContentScale.Fit,
-                                    filterQuality = FilterQuality.None,
-                                    modifier = Modifier.fillMaxSize()
+                                    filterQuality = FilterQuality.High,
+                                    modifier = Modifier.fillMaxSize().padding(2.dp)
                                 )
                             }
                             Column(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {

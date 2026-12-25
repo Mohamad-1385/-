@@ -802,26 +802,29 @@ fun ModernActionCluster(
     val magicCd = stringResource(R.string.cd_btn_magic)
     val swordCd = stringResource(R.string.cd_btn_sword)
 
-    val clusterW = if (compact) 186.dp else 216.dp
-    val clusterH = if (compact) 152.dp else 166.dp
+    val clusterW = if (compact) 196.dp else 224.dp
+    val clusterH = if (compact) 148.dp else 164.dp
+    val smallBtnSize = if (compact) 42.dp else 44.dp
+    val fireBtnSize = if (compact) 52.dp else 58.dp
+    val jumpBtnSize = if (compact) 62.dp else 68.dp
 
     Box(
         modifier = modifier
             .width(clusterW)
             .height(clusterH)
             .onSizeChanged { areaSize = it }
-            .pointerInput(Unit) {
+            .pointerInput(compact) {
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent()
                         val w = areaSize.width.toFloat().coerceAtLeast(1f)
                         val h = areaSize.height.toFloat().coerceAtLeast(1f)
 
-                        val dashCenter = Offset(w * 0.16f, h * 0.22f)
-                        val magicCenter = Offset(w * 0.48f, h * 0.19f)
-                        val swordCenter = Offset(w * 0.80f, h * 0.20f)
-                        val fireCenter = Offset(w * 0.24f, h * 0.72f)
-                        val jumpCenter = Offset(w * 0.76f, h * 0.67f)
+                        val dashCenter = Offset(w * 0.14f, h * 0.21f)
+                        val magicCenter = Offset(w * 0.49f, h * 0.17f)
+                        val swordCenter = Offset(w * 0.84f, h * 0.21f)
+                        val fireCenter = Offset(w * 0.27f, h * 0.69f)
+                        val jumpCenter = Offset(w * 0.77f, h * 0.67f)
 
                         var d = false
                         var f = false
@@ -840,13 +843,13 @@ fun ModernActionCluster(
 
                                 val minDist = minOf(distDash, distMagic, distSword, distFire, distJump)
                                 when (minDist) {
-                                    distDash -> if (distDash <= w * 0.22f) d = true
-                                    distMagic -> if (distMagic <= w * 0.22f) mg = true
-                                    distSword -> if (distSword <= w * 0.22f) sw = true
-                                    distFire -> if (distFire <= w * 0.28f) f = true
-                                    distJump -> if (distJump <= w * 0.30f) j = true
+                                    distDash -> if (distDash <= w * 0.21f) d = true
+                                    distMagic -> if (distMagic <= w * 0.21f) mg = true
+                                    distSword -> if (distSword <= w * 0.21f) sw = true
+                                    distFire -> if (distFire <= w * 0.27f) f = true
+                                    distJump -> if (distJump <= w * 0.29f) j = true
                                 }
-                                if (distFire < w * 0.28f && distJump < w * 0.28f) {
+                                if (distFire < w * 0.25f && distJump < w * 0.25f) {
                                     f = true; j = true
                                 }
                             }
@@ -867,36 +870,38 @@ fun ModernActionCluster(
                 }
             }
     ) {
-        // DASH button (Top-Left)
+        // DASH button (Top-Left arc)
         ModernRoundActionButton(
             label = stringResource(R.string.btn_dash),
+            showLabel = !compact,
             icon = Icons.Filled.Bolt,
             baseColors = listOf(Color(0xFF38BDF8), Color(0xFF0284C7)),
             pressedColors = listOf(Color(0xFF0EA5E9), Color(0xFF0369A1)),
             haloColor = NesCyanDash,
             isPressed = dashPressed,
             ringProgress = dashReadyRatio,
-            size = 48.dp,
+            size = smallBtnSize,
             translucent = translucent,
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(start = 6.dp, top = 2.dp)
+                .padding(start = 2.dp, top = 6.dp)
                 .testTag("btn_dash")
                 .semantics { contentDescription = dashCd }
         )
 
-        // MAGIC button (Top-Center)
+        // MAGIC button (Top-Center arc)
         if (magicType != MagicType.NONE) {
             val magicAccent = Color(magicType.colorArgb)
             ModernRoundActionButton(
                 label = magicType.persianName,
+                showLabel = !compact,
                 icon = Icons.Filled.AutoFixHigh,
                 baseColors = listOf(magicAccent, Color(0xFF1E293B)),
                 pressedColors = listOf(Color.White, magicAccent),
                 haloColor = magicAccent,
                 isPressed = magicPressed,
                 ringProgress = magicReadyRatio,
-                size = 46.dp,
+                size = smallBtnSize,
                 translucent = translucent,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -906,27 +911,28 @@ fun ModernActionCluster(
             )
         }
 
-        // SPECIAL HERO SWORD button (Top-Right)
+        // SPECIAL HERO SWORD button (Top-Right arc)
         if (hasSword) {
             ModernRoundActionButton(
                 label = stringResource(R.string.btn_sword),
+                showLabel = !compact,
                 icon = Icons.Filled.Colorize,
                 baseColors = listOf(Color(0xFF67E8F9), Color(0xFF0284C7)),
                 pressedColors = listOf(Color(0xFFFFFFFF), Color(0xFF0EA5E9)),
                 haloColor = Color(0xFF38BDF8),
                 isPressed = swordPressed,
                 ringProgress = swordReadyRatio,
-                size = 46.dp,
+                size = smallBtnSize,
                 translucent = translucent,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(end = 6.dp, top = 2.dp)
+                    .padding(end = 2.dp, top = 6.dp)
                     .testTag("btn_sword")
                     .semantics { contentDescription = swordCd }
             )
         }
 
-        // FIRE / RUN / EQUIPPED WEAPON button (Bottom-Left)
+        // FIRE / RUN / EQUIPPED WEAPON button (Bottom-Left primary)
         val outOfAmmo = hasAk47 && !infiniteAmmo && akAmmo <= 0
         val wColor = Color(weaponType.accentArgb)
         val fireColors = when {
@@ -942,8 +948,10 @@ fun ModernActionCluster(
             else -> wColor
         }
         val weaponShortLabel = if (hasAk47) {
-            val lvTag = if (akLevel >= MAX_WEAPON_LEVEL) "LV.5" else "Lv$akLevel"
-            "${weaponType.shortTag} $lvTag"
+            if (compact) weaponType.shortTag else {
+                val lvTag = if (akLevel >= MAX_WEAPON_LEVEL) "LV.5" else "Lv$akLevel"
+                "${weaponType.shortTag} $lvTag"
+            }
         } else {
             stringResource(R.string.btn_run)
         }
@@ -959,6 +967,7 @@ fun ModernActionCluster(
         }
         ModernRoundActionButton(
             label = weaponShortLabel,
+            showLabel = true,
             badgeText = ammoBadge,
             icon = Icons.Filled.LocalFireDepartment,
             baseColors = fireColors,
@@ -966,29 +975,30 @@ fun ModernActionCluster(
             haloColor = fireHalo,
             isPressed = firePressed,
             ringProgress = ammoRing,
-            size = 64.dp,
+            size = fireBtnSize,
             translucent = translucent,
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = 10.dp, bottom = 4.dp)
+                .padding(start = if (compact) 16.dp else 18.dp, bottom = 4.dp)
                 .testTag("btn_b_run_fire")
                 .semantics { contentDescription = fireCd }
         )
 
-        // JUMP button (Bottom-Right main thumb button)
+        // JUMP button (Bottom-Right largest thumb button)
         ModernRoundActionButton(
             label = stringResource(R.string.btn_jump),
+            showLabel = true,
             icon = Icons.Filled.ArrowUpward,
             baseColors = listOf(Color(0xFF4ADE80), Color(0xFF059669)),
             pressedColors = listOf(Color(0xFF10B981), Color(0xFF047857)),
             haloColor = Color(0xFF34D399),
             isPressed = jumpPressed,
             ringProgress = 1f,
-            size = 72.dp,
+            size = jumpBtnSize,
             translucent = translucent,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 8.dp, bottom = 4.dp)
+                .padding(end = if (compact) 6.dp else 8.dp, bottom = 4.dp)
                 .testTag("btn_a_jump")
                 .semantics { contentDescription = jumpCd }
         )
@@ -1006,103 +1016,120 @@ private fun ModernRoundActionButton(
     ringProgress: Float,
     size: Dp,
     translucent: Boolean,
+    showLabel: Boolean = true,
     badgeText: String? = null,
     modifier: Modifier = Modifier
 ) {
     val offsetY by animateDpAsState(
-        targetValue = if (isPressed) 3.dp else 0.dp,
+        targetValue = if (isPressed) 2.5.dp else 0.dp,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "btnOffset"
     )
     val borderColor by animateColorAsState(
-        targetValue = if (isPressed) Color.White else haloColor.copy(alpha = 0.85f),
+        targetValue = if (isPressed) Color.White else haloColor.copy(alpha = 0.90f),
         label = "borderColor"
     )
-    val alpha = if (translucent) 0.90f else 1f
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
     ) {
+        val outerSize = (size + 6.dp).coerceAtLeast(48.dp)
         Box(
             modifier = Modifier
-                .size(size + 8.dp)
+                .size(outerSize)
                 .offset(y = offsetY)
                 .clip(CircleShape)
                 .background(
-                    Brush.radialGradient(
-                        listOf(
-                            if (isPressed) haloColor.copy(alpha = 0.42f) else haloColor.copy(alpha = 0.14f),
-                            Color(0xBB050811)
+                    if (translucent) {
+                        Brush.radialGradient(
+                            listOf(
+                                if (isPressed) haloColor.copy(alpha = 0.50f) else Color(0xCC0D1628),
+                                if (isPressed) haloColor.copy(alpha = 0.28f) else Color(0xAA050811)
+                            )
                         )
-                    )
+                    } else {
+                        Brush.radialGradient(
+                            listOf(
+                                if (isPressed) haloColor.copy(alpha = 0.42f) else haloColor.copy(alpha = 0.14f),
+                                Color(0xBB050811)
+                            )
+                        )
+                    }
                 )
                 .border(
-                    width = 1.dp,
-                    color = Color.White.copy(alpha = if (isPressed) 0.35f else 0.14f),
+                    width = if (translucent) 1.1.dp else 1.dp,
+                    color = if (isPressed) Color.White.copy(alpha = 0.7f) else haloColor.copy(alpha = if (translucent) 0.42f else 0.16f),
                     shape = CircleShape
                 )
-                .padding(4.dp)
-                .shadow(if (isPressed) 2.dp else 12.dp, CircleShape)
+                .padding(3.dp)
+                .shadow(if (isPressed || translucent) 0.dp else 8.dp, CircleShape)
                 .clip(CircleShape)
                 .background(
-                    Brush.verticalGradient(
-                        (if (isPressed) pressedColors else baseColors).map { it.copy(alpha = alpha) }
-                    )
+                    if (translucent) {
+                        Brush.verticalGradient(
+                            if (isPressed) {
+                                listOf(haloColor.copy(alpha = 0.85f), haloColor.copy(alpha = 0.45f))
+                            } else {
+                                listOf(haloColor.copy(alpha = 0.34f), Color(0x990A1220))
+                            }
+                        )
+                    } else {
+                        Brush.verticalGradient(if (isPressed) pressedColors else baseColors)
+                    }
                 ),
             contentAlignment = Alignment.Center
         ) {
             Canvas(modifier = Modifier.matchParentSize()) {
-                // Glossy top rim specular highlight
                 drawArc(
-                    color = Color.White.copy(alpha = if (isPressed) 0.18f else 0.42f),
+                    color = Color.White.copy(alpha = if (isPressed) 0.24f else 0.36f),
                     startAngle = -140f,
-                    sweepAngle = 100f,
+                    sweepAngle = 92f,
                     useCenter = false,
-                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                    style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
                 )
-                // Progress / cooldown / ammo halo arc
                 drawArc(
                     color = borderColor,
                     startAngle = -90f,
                     sweepAngle = 360f * ringProgress.coerceIn(0f, 1f),
                     useCenter = false,
-                    style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round)
+                    style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
                 )
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = NesTextWhite,
-                    modifier = Modifier.size(size * 0.40f)
+                    tint = if (translucent && !isPressed) Color.White.copy(alpha = 0.96f) else NesTextWhite,
+                    modifier = Modifier.size(size * (if (badgeText != null) 0.36f else 0.44f))
                 )
                 if (badgeText != null) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color(0xAA050811))
-                            .padding(horizontal = 5.dp, vertical = 1.dp)
-                    ) {
-                        Text(
-                            text = badgeText,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = NesGold,
-                            fontSize = 8.5.sp
-                        )
-                    }
+                    Text(
+                        text = badgeText,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = NesGold,
+                        fontSize = 8.sp,
+                        maxLines = 1
+                    )
                 }
             }
         }
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = if (translucent) NesTextWhite else NesTextMuted,
-            fontSize = 9.5.sp
-        )
+        if (showLabel) {
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (translucent) Color.White.copy(alpha = 0.92f) else NesTextMuted,
+                fontSize = 8.5.sp,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
     }
 }
 

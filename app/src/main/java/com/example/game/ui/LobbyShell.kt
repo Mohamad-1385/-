@@ -296,9 +296,11 @@ private fun LobbyRouteContent(
             )
             LobbyRoute.Settings -> {
                 val maxHz by viewModel.deviceMaxRefreshHz.collectAsStateWithLifecycle()
+                val liveFps by viewModel.actualFps.collectAsStateWithLifecycle()
                 LobbySettingsPage(
                     settings = hud.settings,
                     deviceMaxRefreshHz = maxHz,
+                    actualFps = liveFps,
                     onUpdateSettings = viewModel::updateSettings
                 )
             }

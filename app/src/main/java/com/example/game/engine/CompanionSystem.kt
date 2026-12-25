@@ -145,10 +145,10 @@ internal object CompanionSystem {
         if (engine.activeArea.isUnderwaterStage || m.inWater || isFlyingCompanion) {
             val hoverOffset = if (isFlyingCompanion && !m.inWater) -12f else 0f
             c.y += ((m.y + hoverOffset) - c.y) * 3.8f * dt
-            c.x = (c.x + c.vx * dt).coerceIn(8f, engine.activeArea.widthTiles * TILE_SIZE - 24f)
+            c.x = (c.x + c.vx * dt).safeCoerceIn(8f, (engine.activeArea.widthTiles * TILE_SIZE - 24f).coerceAtLeast(8f))
         } else {
             c.vy += 650f * dt
-            c.x = (c.x + c.vx * dt).coerceIn(8f, engine.activeArea.widthTiles * TILE_SIZE - 24f)
+            c.x = (c.x + c.vx * dt).safeCoerceIn(8f, (engine.activeArea.widthTiles * TILE_SIZE - 24f).coerceAtLeast(8f))
             c.y += c.vy * dt
             val desiredFloor = if (m.onGround) m.y + m.height - 20f else 13f * TILE_SIZE - 20f
             if (c.y >= desiredFloor) {

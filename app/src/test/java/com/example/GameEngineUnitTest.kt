@@ -1640,6 +1640,115 @@ class GameEngineUnitTest {
             assertTrue("Category $cat must have at least 1 weapon", count >= 1)
         }
     }
+
+    @Test
+    fun `all companions shooting near enemies including lava golem cluster shell never crash`() {
+        val engine = createEngine()
+        for (comp in CompanionType.realCompanions) {
+            advanceToPlay(engine, stage = 1)
+            engine.setProgression(
+                engine.progression.copy(
+                    unlockedCompanions = CompanionType.realCompanions.toSet()
+                )
+            )
+            engine.selectCompanionProgression(comp)
+            engine.companion.type = comp
+            engine.companion.active = true
+            engine.companion.x = engine.mario.x - 16f
+            engine.companion.y = engine.mario.y
+            engine.companion.fireCooldown = 0f
+            engine.activeArea.enemies += EnemyEntity(
+                id = 12000 + comp.ordinal,
+                type = EnemyType.GOOMBA,
+                x = engine.mario.x + 36f,
+                y = engine.mario.y,
+                vx = 0f,
+                vy = 0f,
+                active = true,
+                hp = 2,
+                maxHp = 2
+            )
+            // Step enough frames for projectiles (including CLUSTER_SHELL) to hit, explode, and spawn bomblets
+            repeat(90) {
+                engine.update(1f / 60f, InputState(right = false))
+            }
+        }
+    }
+
+    @Test
+    fun `summoner bone necromancer and boss phase 3 summoning never throw concurrent modification`() {
+        val engine = createEngine()
+        advanceToPlay(engine, stage = 5)
+        engine.activeArea.enemies.clear()
+        val summoner = EnemyEntity(
+            id = 13001, type = EnemyType.SUMMONER,
+            x = engine.mario.x + 80f, y = engine.mario.y,
+            vx = 0f, vy = 0f, active = true, hp = 5, maxHp = 5, summonCooldown = 0f
+        )
+        val necro = EnemyEntity(
+            id = 13002, type = EnemyType.BONE_NECROMANCER,
+            x = engine.mario.x + 110f, y = engine.mario.y,
+            vx = 0f, vy = 0f, active = true, hp = 5, maxHp = 5, summonCooldown = 0f
+        )
+        val boss = EnemyEntity(
+            id = 13003, type = EnemyType.SHADOW_KING,
+            x = engine.mario.x + 120f, y = 13f * 16f - 30f,
+            vx = -30f, vy = 0f, width = 24f, height = 30f,
+            // Intentionally inverted minX/maxX to verify safeCoerceIn prevents IllegalArgumentException
+            minX = engine.mario.x + 140f, maxX = engine.mario.x + 20f,
+            active = true, hp = 2, maxHp = 20,
+            phase2Entered = true, phase3Entered = true, bossAttackTimer = 0f
+        )
+        engine.activeArea.enemies += listOf(summoner, necro, boss)
+        repeat(60) {
+            engine.update(1f / 60f, InputState())
+        }
+        assertTrue("Summoning enemies should have spawned reinforcements safely", engine.activeArea.enemies.size >= 3)
+    }
+
+    @Test
+    fun `boss arena camera smoothly pans left to reveal locked boss and keeps boss inside arena`() {
+        val engine = createEngine()
+        engine.viewportWidthPx = 280f
+        advanceToPlay(engine, stage = 1)
+        val boss = engine.activeArea.enemies.first { it.type == EnemyType.MUSHROOM_BOSS }
+        // Advance camera naturally past the boss before engaging so cameraX > boss.x
+        boss.active = false
+        boss.vx = 0f
+        engine.mario.x = boss.x + 150f
+        repeat(5) { engine.update(1f / 60f, InputState()) }
+        val initialCam = engine.cameraX
+        assertTrue("Camera ($initialCam) should have scrolled near/past boss (${boss.x}) before backtrack", initialCam > boss.x - 160f)
+        // Now engage the boss from the left edge
+        boss.active = true
+        boss.vx = -60f
+        engine.mario.x = boss.x - 10f
+        repeat(45) {
+            engine.update(1f / 60f, InputState())
+        }
+        assertNotNull("Boss arena should lock when player enters boss zone", engine.getBossArenaBounds())
+        val (leftX, rightX) = engine.getBossArenaBounds()!!
+        assertTrue("Camera (${engine.cameraX}) must pan left to show boss arena (leftX=$leftX)", engine.cameraX <= boss.x + 16f)
+        assertTrue("Locked boss (${boss.x}) must stay inside [$leftX, $rightX]", boss.x >= leftX && boss.x + boss.width <= rightX)
+    }
+
+    @Test
+    fun `firing cluster mortar and all weapons in nightmare difficulty runs cleanly`() {
+        val engine = createEngine()
+        engine.selectDifficulty(DifficultyLevel.NIGHTMARE)
+        advanceToPlay(engine, stage = 5)
+        for (wt in WeaponType.entries) {
+            engine.selectWeapon(wt)
+            engine.mario.akFireCooldown = 0f
+            repeat(8) {
+                engine.update(1f / 60f, InputState(runFireHeld = true))
+            }
+        }
+        // Let cluster shells, grenades, RPGs, lasers, and frost bolts finish expiring cleanly
+        repeat(90) {
+            engine.update(1f / 60f, InputState())
+        }
+    }
 }
 
 
